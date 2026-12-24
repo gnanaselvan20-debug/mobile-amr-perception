@@ -1,8 +1,8 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>Mobile AMR Intelligence Console V2</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>Mobile AMR Intelligence Console V5.1</title>
 <style>
 :root{color-scheme:dark;--bg:#09111e;--p:#142136;--line:#2a3b54;--muted:#9aabc1;--cyan:#4bd7e8;--green:#55d69b;--amber:#ffc66b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef5ff;font:14px system-ui}header{padding:14px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}.muted,small{color:var(--muted)}main{max-width:950px;margin:auto;padding:12px}.tabs,.controls{display:flex;gap:7px;overflow:auto;flex-wrap:wrap;margin:10px 0}.tabs button{white-space:nowrap}.tab,button{border:1px solid #3a506e;background:#1b2b42;color:#fff;border-radius:9px;padding:10px 12px;font-weight:600}.active,.primary{background:#087f8c!important}.view{display:none}.view.active{display:block}.camera{position:relative;aspect-ratio:4/3;background:#03070d;border:1px solid var(--line);border-radius:14px;overflow:hidden}.camera video,.camera canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted)}.hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between}.hud span{background:#07111ddd;padding:5px 8px;border-radius:7px;font-size:11px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.card{background:var(--p);border:1px solid var(--line);border-radius:12px;padding:11px;margin-top:9px}.metric strong{display:block;font-size:21px;margin-top:4px}.row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:12px}.row:first-of-type{border:0}canvas.map{width:100%;height:260px;background:#06101d;border:1px solid var(--line);border-radius:10px}.status{font-size:12px;color:var(--muted);margin:8px 0}input{max-width:100%}.note{font-size:11px;line-height:1.5;color:var(--muted)}@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}.camera{aspect-ratio:16/9}}
 </style></head><body>
-<header><div><h1>Mobile AMR · Intelligence Console</h1><small>YOLO + depth fusion · V4</small></div><b id="status" style="color:#55d69b">LOADING</b></header><main>
+<header><div><h1>Mobile AMR · Intelligence Console</h1><small>Visual features + YOLO + depth fusion · V5.1</small></div><b id="status" style="color:#55d69b">LOADING</b></header><main>
 <nav class="tabs"><button class="tab active" data-v="vision">Live Vision</button><button class="tab" data-v="depth">Depth & Space</button><button class="tab" data-v="warehouse">Warehouse AI</button><button class="tab" data-v="mapping">3D Mapping</button><button class="tab" data-v="analytics">Analytics</button></nav>
 <section id="vision" class="view active"><div class="camera"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="empty" id="empty">Camera is off · Start camera</div><div class="hud"><span id="fps">0 FPS</span><span id="hudcount">0 objects</span></div></div>
 <div class="controls"><button class="primary" id="start" disabled>Start camera</button><button id="stop" disabled>Stop</button><button id="switch" disabled>Switch camera</button><button id="snapshot" disabled>Snapshot</button><button id="record">Start recording</button></div>
@@ -12,19 +12,32 @@
 <div class="card"><b>Free-space segmentation (heuristic)</b><p class="note">A simple colour/brightness floor-candidate overlay, not a trained semantic segmentation model.</p><button id="free">Analyse current frame</button><canvas id="freeCanvas" class="map" width="480" height="320"></canvas><div id="freePct" class="status">—</div></div></section>
 <section id="warehouse" class="view"><div class="card"><b>Detection engine</b><p class="note">Choose the lightweight COCO-SSD fallback or load YOLOv8 Nano in your browser. YOLOv8 Nano is still COCO-trained; pallets, rack beams, AS/RS and AMRs need a separately trained warehouse model.</p><div class="controls"><button id="loadYolo" class="primary">Load YOLO Nano</button><button id="useCoco">Use COCO-SSD</button></div><div id="engineStatus" class="status">COCO-SSD is the active detector. YOLO can be loaded on demand.</div><label for="customYolo" class="status">Load your own Ultralytics-compatible ONNX model (optional)</label><input id="customYolo" type="file" accept=".onnx,.tflite" style="display:block;margin:8px 0;color:#dce8f7"><div class="note">Custom model must be an Ultralytics-compatible ONNX/TFLite export with embedded model metadata. The browser processes frames locally after model download.</div></div><div class="card"><b>Warehouse class summary</b><div class="row"><span>People</span><b id="people">0</b></div><div class="row"><span>Vehicle proxies</span><b id="vehicles">0</b></div><div class="row"><span>Package proxies</span><b id="packages">0</b></div><div class="row"><span>Other classes</span><b id="other">0</b></div><p class="note">COCO-trained YOLOv8 Nano recognises common objects. It is not yet warehouse-trained: pallet racks, rack beams, pallet loads, AS/RS and AMRs require a custom-labelled dataset and fine-tuning.</p></div>
 <div class="card"><b>OCR and barcode / QR</b><div class="controls"><button id="ocr">Read text (OCR)</button><button id="barcode">Scan barcode / QR</button></div><div id="scanStatus" class="status">Aim camera at a label or code.</div><pre id="scanOut" style="white-space:pre-wrap"></pre></div></section>
-<section id="mapping" class="view"><div class="card"><b>3D landmark visualizer + relative depth point cloud</b><p class="note">Plots detected object landmarks in a pseudo-3D scene. Phone orientation is shown when supported. This is not Visual SLAM: no visual-inertial odometry, metric pose, loop closure or reliable map.</p><div class="controls"><button id="orientation">Enable phone orientation</button><button id="clearMap">Clear map</button></div><div id="pose" class="status">Orientation not enabled</div><canvas id="map" class="map" width="640" height="360"></canvas><div id="landmarks" class="status">0 landmarks</div><h3 style="font-size:13px;margin:14px 0 6px">Depth point cloud (relative 3D)</h3><p class="note">Generated from the latest depth map using approximate camera intrinsics. Drag to rotate. This is a visualization, not a metric map or SLAM output.</p><div class="controls"><button id="buildCloud">Build point cloud</button><button id="resetCloud">Reset view</button></div><canvas id="cloud" class="map" width="640" height="360"></canvas><div id="cloudStatus" class="status">Run depth estimation, then build the point cloud.</div></div></section>
+<section id="mapping" class="view"><div class="card"><b>3D landmark visualizer + relative depth point cloud</b><p class="note">Plots detected object landmarks in a pseudo-3D scene. Phone orientation is shown when supported. This is not Visual SLAM: no visual-inertial odometry, metric pose, loop closure or reliable map.</p><div class="controls"><button id="orientation">Enable phone orientation</button><button id="clearMap">Clear map</button></div><div id="pose" class="status">Orientation not enabled</div><canvas id="map" class="map" width="640" height="360"></canvas><div id="landmarks" class="status">0 landmarks</div>
+<h3 style="font-size:13px;margin:14px 0 6px">V5.1 · Visual feature detection & matching</h3>
+<p class="note">OpenCV.js ORB features are detected in consecutive camera frames and matched with Hamming distance + ratio filtering. This is feature correspondence only; it does not yet estimate camera pose or metric motion.</p>
+<div class="controls"><button id="loadCv">Load OpenCV.js</button><button id="startFeatures" disabled>Start feature tracking</button><button id="stopFeatures" disabled>Stop</button><button id="clearFeatures">Clear matches</button></div>
+<div id="featureStatus" class="status">Start the camera, load OpenCV.js, then start feature tracking.</div>
+<div class="grid">
+ <div class="card metric"><small>Current keypoints</small><strong id="featureCount">0</strong></div>
+ <div class="card metric"><small>Good frame matches</small><strong id="matchCount">0</strong></div>
+ <div class="card metric"><small>Match ratio</small><strong id="matchRatio">0%</strong></div>
+ <div class="card metric"><small>Sampling time</small><strong id="featureTime">—</strong></div>
+</div>
+<canvas id="featureCanvas" class="map" width="640" height="240"></canvas>
+<div class="note">Left: previous sampled frame · Right: current frame. Lines connect matched ORB keypoints. Low texture, blur, rapid motion and lighting changes can reduce matches.</div>
+<h3 style="font-size:13px;margin:14px 0 6px">Depth point cloud (relative 3D)</h3><p class="note">Generated from the latest depth map using approximate camera intrinsics. Drag to rotate. This is a visualization, not a metric map or SLAM output.</p><div class="controls"><button id="buildCloud">Build point cloud</button><button id="resetCloud">Reset view</button></div><canvas id="cloud" class="map" width="640" height="360"></canvas><div id="cloudStatus" class="status">Run depth estimation, then build the point cloud.</div></div></section>
 <section id="analytics" class="view"><div class="grid"><div class="card metric"><small>Duration</small><strong id="duration">00:00</strong></div><div class="card metric"><small>Total detections</small><strong id="total">0</strong></div><div class="card metric"><small>Frames</small><strong id="frames">0</strong></div><div class="card metric"><small>Unique IDs</small><strong id="ids">0</strong></div></div><div class="card"><b>Session events</b><div class="controls"><button class="primary" id="recStart">Start</button><button id="recStop">Stop</button><button id="json">Export JSON</button><button id="csv">Export CSV</button></div><div id="recStatus" class="status">No active recording.</div><div id="events" class="status"></div></div></section>
 <p class="note"><b>Safety:</b> Research/demo only. Never use this phone app for robot motion, collision avoidance or personnel safety. Real AMRs require calibrated sensors, independent safety-rated scanners, validated localization and robot-side safety controls.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
-const $=x=>document.getElementById(x),v=$('video'),ov=$('overlay'),cx=ov.getContext('2d');let detector,stream,live=false,facing='environment',raf=0,prev=[],next=1,ids=new Set(),events=[],recording=false,started=0,total=0,frames=0,landmarks=[],depth=null,depthField=null,lastPredictions=[],frameN=0,fpsTime=performance.now(),cloudPoints=[],cloudYaw=0,cloudPitch=0,dragCloud=false,dragX=0,dragY=0,yoloModel=null,activeEngine='coco',yoloBusy=false;
+const $=x=>document.getElementById(x),v=$('video'),ov=$('overlay'),cx=ov.getContext('2d');let detector,stream,live=false,facing='environment',raf=0,prev=[],next=1,ids=new Set(),events=[],recording=false,started=0,total=0,frames=0,landmarks=[],depth=null,depthField=null,lastPredictions=[],frameN=0,fpsTime=performance.now(),cloudPoints=[],cloudYaw=0,cloudPitch=0,dragCloud=false,dragX=0,dragY=0,yoloModel=null,activeEngine='coco',yoloBusy=false,cvReady=false,cvLoading=false,featureRunning=false,featureTimer=0,orb=null,bfMatcher=null,previousGray=null,previousKeypoints=null,previousDescriptors=null,featureCanvas=$('featureCanvas'),featureCtx=$('featureCanvas').getContext('2d'),featureBusy=false,featureSamples=0;
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.v))});
 async function init(){try{await tf.ready();detector=await cocoSsd.load({base:'lite_mobilenet_v2'});$('status').textContent='COCO READY · YOLO OPTIONAL';$('engineStatus').textContent='COCO-SSD active. Tap Load YOLO Nano to switch.';$('start').disabled=false}catch(e){$('status').textContent='MODEL ERROR';$('engineStatus').textContent='Detector load failed: '+e.message;console.error(e)}}init();
 async function loadYolo(source){if(yoloBusy)return;yoloBusy=true;$('loadYolo').disabled=true;$('engineStatus').textContent='Loading Ultralytics YOLO runtime and model. First load may download runtime files and model weights…';try{const mod=await import('https://esm.sh/@ultralytics/yolo');const YOLO=mod.YOLO;if(!YOLO)throw new Error('YOLO export not found in browser package');const modelSource=source||'https://huggingface.co/webnn/yolov8n/resolve/main/onnx/yolov8n_fp16.onnx';const loaded=await YOLO.load(modelSource);yoloModel=loaded;activeEngine='yolo';prev=[];if(yoloModel.resetTracker)yoloModel.resetTracker();$('engineStatus').textContent='YOLOv8 Nano active · '+(loaded.device||'auto device')+' · COCO classes';$('status').textContent='YOLO READY';log('detector_changed',{engine:'yolov8n',device:loaded.device||'auto'});}catch(e){$('engineStatus').textContent='YOLO load failed: '+e.message+' · COCO-SSD remains available.';console.error(e)}finally{yoloBusy=false;$('loadYolo').disabled=false}}
 $('loadYolo').onclick=()=>loadYolo();$('useCoco').onclick=()=>{activeEngine='coco';prev=[];if(yoloModel&&yoloModel.resetTracker)yoloModel.resetTracker();$('engineStatus').textContent='COCO-SSD active';$('status').textContent='COCO READY';log('detector_changed',{engine:'coco-ssd'})};$('customYolo').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)loadYolo(f)};
-async function start(){try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});v.srcObject=stream;await v.play();ov.width=v.videoWidth;ov.height=v.videoHeight;$('empty').style.display='none';live=true;$('start').disabled=true;$('stop').disabled=false;$('switch').disabled=false;$('snapshot').disabled=false;$('status').textContent='LIVE';loop()}catch(e){alert('Camera error: '+e.message)}}
-function stop(){live=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;$('empty').style.display='grid';$('start').disabled=!detector;$('stop').disabled=true;$('switch').disabled=true;$('snapshot').disabled=true;$('status').textContent='STOPPED'}
+async function start(){try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});v.srcObject=stream;await v.play();ov.width=v.videoWidth;ov.height=v.videoHeight;$('empty').style.display='none';live=true;$('start').disabled=true;$('stop').disabled=false;$('switch').disabled=false;$('snapshot').disabled=false;$('status').textContent='LIVE';$('startFeatures').disabled=!cvReady;$('featureStatus').textContent=cvReady?'Camera ready. Start feature tracking.':'Load OpenCV.js to enable feature matching.';loop()}catch(e){alert('Camera error: '+e.message)}}
+function stop(){stopFeatureTracking();live=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;$('empty').style.display='grid';$('start').disabled=!detector;$('stop').disabled=true;$('switch').disabled=true;$('snapshot').disabled=true;$('status').textContent='STOPPED';$('startFeatures').disabled=true}
 function overlap(a,b){let [x,y,w,h]=a.bbox,[X,Y,W,H]=b.bbox,ix=Math.max(0,Math.min(x+w,X+W)-Math.max(x,X)),iy=Math.max(0,Math.min(y+h,Y+H)-Math.max(y,Y));return ix*iy/(w*h+W*H-ix*iy||1)}
 function track(ps){
  const now=performance.now(), used=new Set();
@@ -60,7 +73,7 @@ function save(name,data,type){let a=document.createElement('a'),u=URL.createObje
 $('start').onclick=start;$('stop').onclick=stop;$('switch').onclick=()=>{facing=facing==='environment'?'user':'environment';stop();start()};$('snapshot').onclick=()=>{let c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.getContext('2d').drawImage(ov,0,0);c.toBlob(b=>{let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='amr-snapshot.png';a.click()})};$('record').onclick=()=>recording?recStop():recStart();$('recStart').onclick=recStart;$('recStop').onclick=recStop;
 $('json').onclick=()=>save('amr-session.json',JSON.stringify({total,frames,unique_ids:[...ids],events},null,2),'application/json');$('csv').onclick=()=>save('amr-session.csv',['time,elapsed_ms,type,data',...events.map(e=>[e.time,e.elapsed_ms,e.type,JSON.stringify(e.data).replaceAll('"','""')].map(x=>'"'+x+'"').join(','))].join('\\n'),'text/csv');
 $('free').onclick=()=>{if(!live)return;let c=$('freeCanvas'),x=c.getContext('2d');c.width=320;c.height=240;x.drawImage(v,0,0,320,240);let im=x.getImageData(0,0,320,240),d=im.data,n=0,k=0;for(let y=120;y<240;y+=2)for(let xx=0;xx<320;xx+=2){let i=(y*320+xx)*4,r=d[i],g=d[i+1],b=d[i+2],bright=(r+g+b)/3,spread=Math.max(r,g,b)-Math.min(r,g,b);if(bright>40&&bright<220&&spread<75){d[i]=30;d[i+1]=220;d[i+2]=130;d[i+3]=190;n++}k++}x.putImageData(im,0,0);$('freePct').textContent=Math.round(n/k*100)+'% floor-like candidate pixels (not semantic segmentation)'};
-$('fuseFrame').onclick=fuseFrame;$('buildCloud').onclick=buildCloud;$('resetCloud').onclick=()=>{cloudYaw=0;cloudPitch=0;renderCloud()};renderCloud();$('loadDepth').onclick=async()=>{if(!live){$('depthMsg').textContent='Start camera first.';return}try{$('depthMsg').textContent='Loading Depth Anything V2 Small ONNX model…';let m=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2');depth=await m.pipeline('depth-estimation','onnx-community/depth-anything-v2-small-ONNX',{device:'webgpu'}).catch(()=>m.pipeline('depth-estimation','onnx-community/depth-anything-v2-small-ONNX'));$('depthMsg').textContent='Model loaded. Tap Estimate depth.';$('runDepth').disabled=false}catch(e){$('depthMsg').textContent='Depth model unavailable: '+e.message}};$('runDepth').onclick=async()=>{try{let c=document.createElement('canvas');c.width=320;c.height=240;c.getContext('2d').drawImage(v,0,0,320,240);let r=await depth(c.toDataURL('image/jpeg',.8)),d=r.depth,can=$('depthCanvas'),x=can.getContext('2d');can.width=d.width;can.height=d.height;let im=new ImageData(new Uint8ClampedArray(d.data.length*4),d.width,d.height),lo=Infinity,hi=-Infinity;for(let k=0;k<d.data.length;k++){if(d.data[k]<lo)lo=d.data[k];if(d.data[k]>hi)hi=d.data[k]}for(let i=0;i<d.data.length;i++){let q=(d.data[i]-lo)/(hi-lo||1)*255,j=i*4;im.data[j]=q;im.data[j+1]=255-Math.abs(q-128)*1.7;im.data[j+2]=255-q;im.data[j+3]=255}x.putImageData(im,0,0);let vals=Array.from(d.data);let mn=Math.min(...vals),mx=Math.max(...vals);depthField={width:d.width,height:d.height,values:vals.map(v=>(v-mn)/(mx-mn||1)),rawMin:mn,rawMax:mx};$('depthMsg').textContent='Relative depth generated; not calibrated metres. You can now fuse detections or build a point cloud.';$('fusionStatus').textContent='Depth map ready. Tap Fuse detections + depth.';$('cloudStatus').textContent='Depth map ready. Tap Build point cloud.'}catch(e){$('depthMsg').textContent='Depth inference error: '+e.message}};
+$('fuseFrame').onclick=fuseFrame;$('buildCloud').onclick=buildCloud;$('resetCloud').onclick=()=>{cloudYaw=0;cloudPitch=0;renderCloud()};renderCloud();featureCtx.fillStyle='#06101d';featureCtx.fillRect(0,0,featureCanvas.width,featureCanvas.height);featureCtx.fillStyle='#9aabc1';featureCtx.font='14px system-ui';featureCtx.fillText('Load OpenCV.js to begin feature matching',14,28);$('loadDepth').onclick=async()=>{if(!live){$('depthMsg').textContent='Start camera first.';return}try{$('depthMsg').textContent='Loading Depth Anything V2 Small ONNX model…';let m=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2');depth=await m.pipeline('depth-estimation','onnx-community/depth-anything-v2-small-ONNX',{device:'webgpu'}).catch(()=>m.pipeline('depth-estimation','onnx-community/depth-anything-v2-small-ONNX'));$('depthMsg').textContent='Model loaded. Tap Estimate depth.';$('runDepth').disabled=false}catch(e){$('depthMsg').textContent='Depth model unavailable: '+e.message}};$('runDepth').onclick=async()=>{try{let c=document.createElement('canvas');c.width=320;c.height=240;c.getContext('2d').drawImage(v,0,0,320,240);let r=await depth(c.toDataURL('image/jpeg',.8)),d=r.depth,can=$('depthCanvas'),x=can.getContext('2d');can.width=d.width;can.height=d.height;let im=new ImageData(new Uint8ClampedArray(d.data.length*4),d.width,d.height),lo=Infinity,hi=-Infinity;for(let k=0;k<d.data.length;k++){if(d.data[k]<lo)lo=d.data[k];if(d.data[k]>hi)hi=d.data[k]}for(let i=0;i<d.data.length;i++){let q=(d.data[i]-lo)/(hi-lo||1)*255,j=i*4;im.data[j]=q;im.data[j+1]=255-Math.abs(q-128)*1.7;im.data[j+2]=255-q;im.data[j+3]=255}x.putImageData(im,0,0);let vals=Array.from(d.data);let mn=Math.min(...vals),mx=Math.max(...vals);depthField={width:d.width,height:d.height,values:vals.map(v=>(v-mn)/(mx-mn||1)),rawMin:mn,rawMax:mx};$('depthMsg').textContent='Relative depth generated; not calibrated metres. You can now fuse detections or build a point cloud.';$('fusionStatus').textContent='Depth map ready. Tap Fuse detections + depth.';$('cloudStatus').textContent='Depth map ready. Tap Build point cloud.'}catch(e){$('depthMsg').textContent='Depth inference error: '+e.message}};
 $('ocr').onclick=async()=>{if(!live)return;try{$('scanStatus').textContent='Loading OCR…';let w=await Tesseract.createWorker('eng'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);let r=await w.recognize(c);$('scanOut').textContent=r.data.text||'No text found';$('scanStatus').textContent='OCR complete';log('ocr',{text:r.data.text});await w.terminate()}catch(e){$('scanStatus').textContent=e.message}};
 $('barcode').onclick=async()=>{if(!live)return;if(!('BarcodeDetector'in window)){$('scanStatus').textContent='BarcodeDetector unavailable in this browser';return}try{let d=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e','data_matrix']});let a=await d.detect(v);$('scanOut').textContent=a.map(x=>x.format+': '+x.rawValue).join('\\n')||'No code found';$('scanStatus').textContent='Scan complete';log('barcode',a.map(x=>({format:x.format,value:x.rawValue})))}catch(e){$('scanStatus').textContent=e.message}};
 
@@ -108,6 +121,131 @@ const cloudCanvas=$('cloud');
 cloudCanvas.addEventListener('pointerdown',e=>{dragCloud=true;dragX=e.clientX;dragY=e.clientY;cloudCanvas.setPointerCapture(e.pointerId)});
 cloudCanvas.addEventListener('pointermove',e=>{if(!dragCloud)return;cloudYaw+=(e.clientX-dragX)*.009;cloudPitch=Math.max(-1.2,Math.min(1.2,cloudPitch+(e.clientY-dragY)*.009));dragX=e.clientX;dragY=e.clientY;renderCloud()});
 cloudCanvas.addEventListener('pointerup',()=>dragCloud=false);cloudCanvas.addEventListener('pointercancel',()=>dragCloud=false);
+
+function releaseFeaturePair(){
+ if(previousGray){previousGray.delete();previousGray=null}
+ if(previousKeypoints){previousKeypoints.delete();previousKeypoints=null}
+ if(previousDescriptors){previousDescriptors.delete();previousDescriptors=null}
+}
+async function loadOpenCV(){
+ if(cvReady)return;
+ if(cvLoading)return;
+ cvLoading=true;$('loadCv').disabled=true;$('featureStatus').textContent='Loading OpenCV.js runtime…';
+ try{
+  await new Promise((resolve,reject)=>{
+   if(window.cv && window.cv.Mat){resolve();return}
+   const timeout=setTimeout(()=>reject(new Error('OpenCV.js load timed out. Check connection and retry.')),45000);
+   window.Module=window.Module||{};
+   const prior=window.Module.onRuntimeInitialized;
+   window.Module.onRuntimeInitialized=()=>{if(typeof prior==='function')prior();clearTimeout(timeout);resolve()};
+   const script=document.createElement('script');
+   script.src='https://docs.opencv.org/4.x/opencv.js';
+   script.async=true;
+   script.onerror=()=>{clearTimeout(timeout);reject(new Error('Could not download OpenCV.js'))};
+   document.head.appendChild(script);
+  });
+  if(!window.cv || !window.cv.Mat)throw new Error('OpenCV.js runtime did not initialize');
+  orb=cv.ORB_create(350);
+  bfMatcher=new cv.BFMatcher(cv.NORM_HAMMING,false);
+  cvReady=true;
+  $('startFeatures').disabled=!live;
+  $('featureStatus').textContent='OpenCV.js ready. Start camera, then start feature tracking.';
+  log('opencv_loaded',{version:cv.VERSION||'4.x'});
+ }catch(e){
+  $('featureStatus').textContent='OpenCV load failed: '+e.message;
+  console.error(e);
+ }finally{cvLoading=false;$('loadCv').disabled=false}
+}
+function drawFeatureMatches(prevCanvas,currentCanvas,prevKp,currentKp,matches){
+ const c=featureCanvas,ctx=featureCtx,w=320,h=240;
+ ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='#06101d';ctx.fillRect(0,0,c.width,c.height);
+ ctx.drawImage(prevCanvas,0,0,w,h);ctx.drawImage(currentCanvas,w,0,w,h);
+ ctx.strokeStyle='#263d58';ctx.beginPath();ctx.moveTo(w,0);ctx.lineTo(w,h);ctx.stroke();
+ const maxDraw=100,shown=matches.slice(0,maxDraw);
+ shown.forEach((m,i)=>{
+  const a=prevKp.get(m.queryIdx).pt,b=currentKp.get(m.trainIdx).pt;
+  const hue=(i*47)%360;ctx.strokeStyle=`hsl(${hue},85%,65%)`;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(w+b.x,b.y);ctx.stroke();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(a.x,a.y,2,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(w+b.x,b.y,2,0,Math.PI*2);ctx.fill();
+ });
+ ctx.fillStyle='#dce8f7';ctx.font='11px system-ui';ctx.fillText('PREVIOUS FRAME',8,15);ctx.fillText('CURRENT FRAME',w+8,15);
+}
+async function featureStep(){
+ if(!featureRunning||!live||featureBusy)return;
+ featureBusy=true;const t0=performance.now();
+ let rgba=null,gray=null,kp=null,desc=null,knn=null;
+ try{
+  const sample=document.createElement('canvas');sample.width=320;sample.height=240;
+  sample.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,320,240);
+  rgba=cv.imread(sample);gray=new cv.Mat();cv.cvtColor(rgba,gray,cv.COLOR_RGBA2GRAY);
+  kp=new cv.KeyPointVector();desc=new cv.Mat();orb.detectAndCompute(gray,new cv.Mat(),kp,desc);
+  const currentCount=kp.size();
+  $('featureCount').textContent=currentCount;
+  let good=[];
+  if(previousDescriptors && !previousDescriptors.empty() && !desc.empty() && previousKeypoints && previousKeypoints.size()>0){
+   knn=new cv.DMatchVectorVector();bfMatcher.knnMatch(previousDescriptors,desc,knn,2);
+   for(let i=0;i<knn.size();i++){
+    const pair=knn.get(i);
+    if(pair.size()>=2){
+     const m0=pair.get(0),m1=pair.get(1);
+     if(m0.distance<0.75*m1.distance && m0.distance<72)good.push({queryIdx:m0.queryIdx,trainIdx:m0.trainIdx,distance:m0.distance});
+    }
+    pair.delete();
+   }
+   drawFeatureMatches(previousSample,sample,previousKeypoints,kp,good);
+   $('matchCount').textContent=good.length;
+   $('matchRatio').textContent=Math.round(good.length/Math.max(1,Math.min(previousKeypoints.size(),kp.size()))*100)+'%';
+   $('featureStatus').textContent=good.length>=25?'Feature correspondence looks usable; pose estimation is not enabled yet.':good.length>=8?'Some matches found; improve texture, focus and camera stability.':'Few reliable matches. Move the camera slowly across textured surfaces.';
+  }else{
+   featureCtx.clearRect(0,0,featureCanvas.width,featureCanvas.height);
+   featureCtx.fillStyle='#06101d';featureCtx.fillRect(0,0,featureCanvas.width,featureCanvas.height);
+   featureCtx.drawImage(sample,0,0,320,240);
+   featureCtx.fillStyle='#dce8f7';featureCtx.font='12px system-ui';featureCtx.fillText('Collecting first frame · move camera slowly after next sample',8,18);
+   $('matchCount').textContent='0';$('matchRatio').textContent='0%';
+   $('featureStatus').textContent='First frame captured. Collecting the next frame for matching…';
+  }
+  releaseFeaturePair();
+  previousGray=gray.clone();previousKeypoints=kp;previousDescriptors=desc.clone();
+  previousSample=sample;featureSamples++;
+  gray.delete();gray=null;kp=null;desc=null;
+  $('featureTime').textContent=Math.round(performance.now()-t0)+' ms';
+  if(featureSamples%5===0)log('visual_feature_match',{keypoints:currentCount,matches:good.length,ratio:good.length/Math.max(1,currentCount)});
+ }catch(e){
+  $('featureStatus').textContent='Feature processing error: '+e.message;
+  console.error(e);
+ }finally{
+  if(rgba)rgba.delete();if(gray)gray.delete();if(kp)kp.delete();if(desc)desc.delete();if(knn)knn.delete();
+  featureBusy=false;
+  if(featureRunning&&live)featureTimer=setTimeout(featureStep,650);
+ }
+}
+let previousSample=null;
+function startFeatureTracking(){
+ if(!cvReady){$('featureStatus').textContent='Load OpenCV.js first.';return}
+ if(!live){$('featureStatus').textContent='Start the camera first.';return}
+ if(featureRunning)return;
+ releaseFeaturePair();previousSample=null;featureSamples=0;featureRunning=true;
+ $('startFeatures').disabled=true;$('stopFeatures').disabled=false;
+ $('featureStatus').textContent='Feature tracking started. Move the phone slowly.';
+ featureStep();
+}
+function stopFeatureTracking(){
+ featureRunning=false;clearTimeout(featureTimer);$('startFeatures').disabled=!cvReady||!live;$('stopFeatures').disabled=true;
+ $('featureStatus').textContent='Feature tracking stopped.';
+}
+function clearFeatureView(){
+ stopFeatureTracking();releaseFeaturePair();previousSample=null;
+ $('featureCount').textContent='0';$('matchCount').textContent='0';$('matchRatio').textContent='0%';$('featureTime').textContent='—';
+ featureCtx.clearRect(0,0,featureCanvas.width,featureCanvas.height);
+ featureCtx.fillStyle='#06101d';featureCtx.fillRect(0,0,featureCanvas.width,featureCanvas.height);
+ $('featureStatus').textContent='Feature history cleared.';
+}
+
 function drawMap(ps){let c=$('map'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.strokeStyle='#263d58';for(let y=0;y<c.height;y+=40){x.beginPath();x.moveTo(0,y);x.lineTo(c.width,y);x.stroke()}x.fillStyle='#4bd7e8';x.beginPath();x.arc(320,330,8,0,7);x.fill();ps.forEach(p=>{let xx=320+(p.bbox[0]+p.bbox[2]/2-v.videoWidth/2)/v.videoWidth*500,yy=35+(p.bbox[1]+p.bbox[3]/2)/v.videoHeight*270;if(!landmarks.some(l=>l.id===p.id))landmarks.push({id:p.id,x:xx,y:yy,label:p.class});});landmarks.forEach(l=>{x.fillStyle='#ffc66b';x.beginPath();x.arc(l.x,l.y,4,0,7);x.fill();x.fillStyle='white';x.font='10px system-ui';x.fillText(l.label,l.x+5,l.y-4)});$('landmarks').textContent=landmarks.length+' pseudo-3D landmarks'}
+$('loadCv').onclick=loadOpenCV;
+$('startFeatures').onclick=startFeatureTracking;
+$('stopFeatures').onclick=stopFeatureTracking;
+$('clearFeatures').onclick=clearFeatureView;
 $('orientation').onclick=async()=>{try{if(DeviceOrientationEvent.requestPermission){let q=await DeviceOrientationEvent.requestPermission();if(q!=='granted')throw Error('Permission denied')}addEventListener('deviceorientation',e=>$('pose').textContent=`alpha ${Math.round(e.alpha||0)}° · beta ${Math.round(e.beta||0)}° · gamma ${Math.round(e.gamma||0)}°`)}catch(e){$('pose').textContent=e.message}};$('clearMap').onclick=()=>{landmarks=[];$('landmarks').textContent='0 landmarks';$('map').getContext('2d').clearRect(0,0,640,360)};
 </script></body></html>
