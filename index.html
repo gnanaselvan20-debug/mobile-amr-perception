@@ -182,7 +182,45 @@ cloudCanvas.addEventListener('pointerup',()=>dragCloud=false);cloudCanvas.addEve
 const motionCanvas=$('motionCanvas'),motionCtx=motionCanvas.getContext('2d');
 function resetMotionTrace(){motionX=0;motionY=0;motionPath=[{x:0,y:0}];['motionInliers','motionConfidence','motionShift','motionRotation'].forEach(id=>$(id).textContent='—');$('motionStatus').textContent='Motion trace reset.';drawMotionTrace()}
 function drawMotionTrace(){const c=motionCanvas,x=motionCtx,w=c.width,h=c.height;x.clearRect(0,0,w,h);x.fillStyle='#06101d';x.fillRect(0,0,w,h);x.strokeStyle='#263d58';for(let gx=0;gx<=w;gx+=40){x.beginPath();x.moveTo(gx,0);x.lineTo(gx,h);x.stroke()}for(let gy=0;gy<=h;gy+=40){x.beginPath();x.moveTo(0,gy);x.lineTo(w,gy);x.stroke()}const s=1.2,ox=w/2,oy=h/2;x.strokeStyle='#4bd7e8';x.lineWidth=2;x.beginPath();motionPath.forEach((p,i)=>{if(i)x.lineTo(ox+p.x*s,oy+p.y*s);else x.moveTo(ox+p.x*s,oy+p.y*s)});x.stroke();const p=motionPath[motionPath.length-1];x.fillStyle='#ffc66b';x.beginPath();x.arc(ox+p.x*s,oy+p.y*s,5,0,Math.PI*2);x.fill();x.fillStyle='#d8e7f8';x.font='12px system-ui';x.fillText('Relative image-plane trace · not metric trajectory',12,20)}
-function estimateImageMotion(pk,ck,matches){if(matches.length<8)throw new Error('At least 8 matches required.');if(typeof cv.estimateAffinePartial2D!=='function')throw new Error('estimateAffinePartial2D is unavailable in this OpenCV.js build.');const src=new cv.Mat(matches.length,1,cv.CV_32FC2),dst=new cv.Mat(matches.length,1,cv.CV_32FC2),mask=new cv.Mat();let affine=null;try{for(let i=0;i<matches.length;i++){const a=pk.get(matches[i].queryIdx).pt,b=ck.get(matches[i].trainIdx).pt;src.data32F[2*i]=a.x;src.data32F[2*i+1]=a.y;dst.data32F[2*i]=b.x;dst.data32F[2*i+1]=b.y}affine=cv.estimateAffinePartial2D(src,dst,mask,cv.RANSAC,3,2000,.99,10);if(!affine||affine.empty())throw new Error('No stable affine transform found.');const m=affine.data64F&&affine.data64F.length?affine.data64F:affine.data32F;if(!m||m.length<6)throw new Error('Invalid affine matrix.');const tx=m[2],ty=m[5],rotation=Math.atan2(m[3],m[0])*180/Math.PI,inliers=mask.data?Array.from(mask.data).filter(Boolean).length:0;return{tx,ty,rotation,inliers,ratio:inliers/Math.max(1,matches.length)}}finally{src.delete();dst.delete();mask.delete();if(affine)affine.delete()}}
+function estimateImageMotion(pk,ck,matches){
+ if(matches.length<8)throw new Error('At least 8 matches required.');
+ // Pure-JavaScript similarity-transform RANSAC. OpenCV.js builds do not
+ // consistently expose estimateAffinePartial2D, so motion estimation must
+ // not depend on that optional binding.
+ const pairs=matches.map(m=>({p:pk.get(m.queryIdx).pt,q:ck.get(m.trainIdx).pt})).filter(v=>Number.isFinite(v.p.x)&&Number.isFinite(v.p.y)&&Number.isFinite(v.q.x)&&Number.isFinite(v.q.y));
+ if(pairs.length<8)throw new Error('Not enough valid keypoint coordinates.');
+ const modelFromPair=(u,v)=>{
+  const px=v.p.x-u.p.x,py=v.p.y-u.p.y,qx=v.q.x-u.q.x,qy=v.q.y-u.q.y,den=px*px+py*py;
+  if(den<1e-4)return null;
+  const a=(px*qx+py*qy)/den,b=(px*qy-py*qx)/den;
+  return{a,b,tx:u.q.x-a*u.p.x+b*u.p.y,ty:u.q.y-b*u.p.x-a*u.p.y};
+ };
+ const score=model=>{
+  const inliers=[];
+  for(let i=0;i<pairs.length;i++){const {p,q}=pairs[i],x=model.a*p.x-model.b*p.y+model.tx,y=model.b*p.x+model.a*p.y+model.ty,dx=x-q.x,dy=y-q.y;if(dx*dx+dy*dy<=9)inliers.push(i)}
+  return inliers;
+ };
+ let best=null,bestInliers=[];
+ // Deterministic spread of pair samples keeps results reproducible on mobile.
+ for(let k=0;k<Math.min(240,pairs.length*12);k++){
+  const i=(k*7)%pairs.length,j=(k*13+Math.floor(k/3)+1)%pairs.length;
+  if(i===j)continue;
+  const model=modelFromPair(pairs[i],pairs[j]);if(!model)continue;
+  const inliers=score(model);if(inliers.length>bestInliers.length){best=model;bestInliers=inliers}
+ }
+ if(!best||bestInliers.length<8)throw new Error('RANSAC found fewer than 8 consistent matches.');
+ // Least-squares refinement over the consensus set.
+ let mx=0,my=0,mX=0,mY=0,n=bestInliers.length;
+ bestInliers.forEach(i=>{const {p,q}=pairs[i];mx+=p.x;my+=p.y;mX+=q.x;mY+=q.y});
+ mx/=n;my/=n;mX/=n;mY/=n;
+ let den=0,numA=0,numB=0;
+ bestInliers.forEach(i=>{const {p,q}=pairs[i],x=p.x-mx,y=p.y-my,u=q.x-mX,v=q.y-mY;den+=x*x+y*y;numA+=x*u+y*v;numB+=x*v-y*u});
+ if(den<1e-4)throw new Error('Matched keypoints have insufficient spatial spread.');
+ const a=numA/den,b=numB/den,model={a,b,tx:mX-a*mx+b*my,ty:mY-b*mx-a*my};
+ const finalInliers=score(model);
+ if(finalInliers.length<8)throw new Error('Refined motion transform has too few inliers.');
+ return{tx:model.tx,ty:model.ty,rotation:Math.atan2(b,a)*180/Math.PI,inliers:finalInliers.length,ratio:finalInliers.length/pairs.length};
+}
 function updateMotionView(r){motionX-=r.tx;motionY-=r.ty;motionPath.push({x:motionX,y:motionY});if(motionPath.length>250)motionPath.shift();$('motionInliers').textContent=r.inliers+'/'+Math.max(r.inliers,Math.round(r.inliers/(r.ratio||1)));$('motionConfidence').textContent=Math.round(r.ratio*100)+'%';$('motionShift').textContent=r.tx.toFixed(1)+' / '+r.ty.toFixed(1)+' px';$('motionRotation').textContent=r.rotation.toFixed(1)+'°';$('motionStatus').textContent=r.inliers>=8&&r.ratio>=.5?'Stable feature-supported image motion proxy. Not metric odometry.':'Low confidence. Move slowly and use a textured, well-lit scene.';drawMotionTrace()}
 $('clearMotion').onclick=resetMotionTrace;drawMotionTrace();
 
