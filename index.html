@@ -127,6 +127,28 @@ function releaseFeaturePair(){
  if(previousKeypoints){previousKeypoints.delete();previousKeypoints=null}
  if(previousDescriptors){previousDescriptors.delete();previousDescriptors=null}
 }
+function createOrbDetector(maxFeatures=350){
+ const attempts=[];
+ if(typeof cv.ORB_create==='function')attempts.push(()=>cv.ORB_create(maxFeatures));
+ if(cv.ORB && typeof cv.ORB.create==='function')attempts.push(()=>cv.ORB.create(maxFeatures));
+ if(typeof cv.ORB==='function')attempts.push(()=>new cv.ORB(maxFeatures));
+ for(const create of attempts){
+  try{const detector=create();if(detector&&typeof detector.detectAndCompute==='function')return detector;if(detector&&typeof detector.delete==='function')detector.delete()}catch(e){console.warn('OpenCV ORB factory attempt failed:',e)}
+ }
+ throw new Error('ORB is unavailable in this OpenCV.js build. Tried cv.ORB_create(), cv.ORB.create(), and the cv.ORB constructor.');
+}
+function createHammingMatcher(){
+ const attempts=[];
+ if(typeof cv.BFMatcher_create==='function')attempts.push(()=>cv.BFMatcher_create(cv.NORM_HAMMING,false));
+ if(typeof cv.BFMatcher==='function')attempts.push(()=>new cv.BFMatcher(cv.NORM_HAMMING,false));
+ if(cv.BFMatcher && typeof cv.BFMatcher.create==='function')attempts.push(()=>cv.BFMatcher.create(cv.NORM_HAMMING,false));
+ if(typeof cv.DescriptorMatcher_create==='function')attempts.push(()=>cv.DescriptorMatcher_create('BruteForce-Hamming'));
+ if(cv.DescriptorMatcher && typeof cv.DescriptorMatcher.create==='function')attempts.push(()=>cv.DescriptorMatcher.create('BruteForce-Hamming'));
+ for(const create of attempts){
+  try{const matcher=create();if(matcher&&typeof matcher.knnMatch==='function')return matcher;if(matcher&&typeof matcher.delete==='function')matcher.delete()}catch(e){console.warn('OpenCV Hamming matcher factory attempt failed:',e)}
+ }
+ throw new Error('Hamming matcher is unavailable in this OpenCV.js build. Tried BFMatcher factory/constructor and DescriptorMatcher factory.');
+}
 async function loadOpenCV(){
  if(cvReady)return;
  if(cvLoading)return;
@@ -145,13 +167,15 @@ async function loadOpenCV(){
    document.head.appendChild(script);
   });
   if(!window.cv || !window.cv.Mat)throw new Error('OpenCV.js runtime did not initialize');
-  orb=cv.ORB_create(350);
-  bfMatcher=new cv.BFMatcher(cv.NORM_HAMMING,false);
+  orb=createOrbDetector(350);
+  bfMatcher=createHammingMatcher();
   cvReady=true;
   $('startFeatures').disabled=!live;
   $('featureStatus').textContent='OpenCV.js ready. Start camera, then start feature tracking.';
   log('opencv_loaded',{version:cv.VERSION||'4.x'});
  }catch(e){
+  if(orb&&typeof orb.delete==='function')orb.delete();orb=null;
+  if(bfMatcher&&typeof bfMatcher.delete==='function')bfMatcher.delete();bfMatcher=null;
   $('featureStatus').textContent='OpenCV load failed: '+e.message;
   console.error(e);
  }finally{cvLoading=false;$('loadCv').disabled=false}
@@ -174,12 +198,12 @@ function drawFeatureMatches(prevCanvas,currentCanvas,prevKp,currentKp,matches){
 async function featureStep(){
  if(!featureRunning||!live||featureBusy)return;
  featureBusy=true;const t0=performance.now();
- let rgba=null,gray=null,kp=null,desc=null,knn=null;
+ let rgba=null,gray=null,kp=null,desc=null,knn=null,mask=null;
  try{
   const sample=document.createElement('canvas');sample.width=320;sample.height=240;
   sample.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,320,240);
   rgba=cv.imread(sample);gray=new cv.Mat();cv.cvtColor(rgba,gray,cv.COLOR_RGBA2GRAY);
-  kp=new cv.KeyPointVector();desc=new cv.Mat();orb.detectAndCompute(gray,new cv.Mat(),kp,desc);
+  kp=new cv.KeyPointVector();desc=new cv.Mat();mask=new cv.Mat();orb.detectAndCompute(gray,mask,kp,desc);
   const currentCount=kp.size();
   $('featureCount').textContent=currentCount;
   let good=[];
@@ -215,7 +239,7 @@ async function featureStep(){
   $('featureStatus').textContent='Feature processing error: '+e.message;
   console.error(e);
  }finally{
-  if(rgba)rgba.delete();if(gray)gray.delete();if(kp)kp.delete();if(desc)desc.delete();if(knn)knn.delete();
+  if(rgba)rgba.delete();if(gray)gray.delete();if(kp)kp.delete();if(desc)desc.delete();if(knn)knn.delete();if(mask)mask.delete();
   featureBusy=false;
   if(featureRunning&&live)featureTimer=setTimeout(featureStep,650);
  }
