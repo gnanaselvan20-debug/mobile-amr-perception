@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Mobile AMR Perception</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--muted:#91a2ba;--line:#26364e;--cyan:#45d5e8;--green:#53d69a;--amber:#ffca6a;--red:#ff6b75}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef5ff;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:17px 16px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:19px;margin:0;letter-spacing:.2px}.sub{font-size:12px;color:var(--muted);margin-top:3px}
+.pill{border:1px solid #285746;color:var(--green);border-radius:30px;padding:5px 9px;font-size:11px;white-space:nowrap}
+main{max-width:900px;margin:auto;padding:0 12px 28px}
+.camera{position:relative;background:#03070d;border:1px solid var(--line);border-radius:16px;overflow:hidden;aspect-ratio:4/3}
+video,canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}canvas{pointer-events:none}
+.camempty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:25px;color:var(--muted);gap:8px}
+.camempty b{color:#fff;font-size:17px}.hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}
+.hud span{background:#07111dcc;border:1px solid #ffffff24;border-radius:8px;padding:6px 9px;font-size:11px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button{background:#1c2b42;color:#f4f8ff;border:1px solid #344b69;border-radius:10px;padding:11px 14px;font-weight:650;font-size:13px}
+button.primary{background:#087f8c;border-color:#12a9b5}button:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.metric,.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px}
+.metric small,.muted{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;font-size:22px;margin-top:4px}
+.panel{margin-top:10px}.panel h2{font-size:13px;margin:0 0 10px;color:#dce9fa}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #26364e;font-size:12px}
+.row:first-of-type{border-top:0}.tag{color:var(--cyan)}.warn{color:var(--amber)}.safe{color:var(--green)}
+.note{font-size:11px;color:var(--muted);line-height:1.5;margin:12px 2px}
+label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}input{accent-color:var(--cyan)}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.camera{aspect-ratio:16/9}}
+</style>
+</head>
+<body>
+<header><div><h1>Mobile AMR · Perception</h1><div class="sub">Camera-based warehouse perception prototype</div></div><span class="pill" id="status">MODEL LOADING</span></header>
+<main>
+  <section class="camera">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="overlay"></canvas>
+    <div class="camempty" id="empty"><b>Camera is off</b><span>Start the camera to begin perception.</span></div>
+    <div class="hud"><span id="fps">0 FPS</span><span id="objectsHud">0 objects</span></div>
+  </section>
+  <div class="controls">
+    <button class="primary" id="start" disabled>Start camera</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="switch" disabled>Switch camera</button>
+    <button id="snapshot" disabled>Save snapshot</button>
+  </div>
+  <div class="grid">
+    <div class="metric"><small>Objects detected</small><strong id="count">0</strong></div>
+    <div class="metric"><small>Nearest visual object</small><strong id="nearest">—</strong></div>
+    <div class="metric"><small>Left / centre / right</small><strong id="distribution">0 / 0 / 0</strong></div>
+    <div class="metric"><small>Inference speed</small><strong id="speed">—</strong></div>
+  </div>
+  <section class="panel">
+    <h2>Scene understanding</h2>
+    <div class="row"><span>Closest detected class</span><b id="closestClass">Waiting for camera</b></div>
+    <div class="row"><span>Suggested clear direction</span><b id="direction">—</b></div>
+    <div class="row"><span>Detection status</span><b id="detStatus" class="tag">Model loading</b></div>
+    <div class="row"><span>Current camera</span><b id="cameraName">Environment</b></div>
+  </section>
+  <section class="panel">
+    <h2>Detected objects</h2>
+    <div id="detections" class="muted">No detections yet.</div>
+  </section>
+  <section class="panel">
+    <h2>Prototype settings</h2>
+    <label><input type="checkbox" id="sound"> Enable warning beep for large, close detections</label>
+    <label style="margin-top:10px">Confidence threshold <b id="thresholdValue">50%</b><input id="threshold" type="range" min="20" max="90" value="50" style="flex:1"></label>
+  </section>
+  <p class="note"><b>Important:</b> This is a research prototype, not a safety system. The COCO model detects common classes (such as person, chair, bottle and suitcase), not warehouse-specific pallet/rack reliably. “Near / mid / far” is a rough image-size heuristic, not measured distance. Do not use it to drive a real robot or make collision-avoidance decisions. Camera access generally requires HTTPS or localhost.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const video=$('video'), canvas=$('overlay'), ctx=canvas.getContext('2d');
+let model=null, stream=null, running=false, facing='environment', raf=0, lastTime=0, frames=0, fpsAt=performance.now(), beepAt=0;
+let latest=[];
+const status=(s,ok=false)=>{$('status').textContent=s;$('status').style.color=ok?'var(--green)':'var(--amber)'};
+async function loadModel(){
+ try{status('LOADING MODEL');await tf.ready();model=await cocoSsd.load({base:'lite_mobilenet_v2'});status('MODEL READY',true);$('detStatus').textContent='Ready';$('start').disabled=false}
+ catch(e){status('MODEL ERROR');$('detStatus').textContent='Could not load model';$('detStatus').className='warn';console.error(e)}
+}
+function resizeCanvas(){if(!video.videoWidth)return;canvas.width=video.videoWidth;canvas.height=video.videoHeight}
+async function startCamera(){
+ if(!model)return;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});
+  video.srcObject=stream;await video.play();resizeCanvas();$('empty').style.display='none';$('stop').disabled=false;$('switch').disabled=false;$('snapshot').disabled=false;$('start').disabled=true;
+  $('cameraName').textContent=facing==='environment'?'Rear camera':'Front camera';running=true;status('LIVE PERCEPTION',true);loop();
+ }catch(e){alert('Camera could not start. Allow camera permission and open this page over HTTPS. '+e.message);status('CAMERA BLOCKED')}
+}
+function stopCamera(){running=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);$('empty').style.display='grid';$('start').disabled=!model;$('stop').disabled=true;$('switch').disabled=true;$('snapshot').disabled=true;status(model?'MODEL READY':'LOADING MODEL',!!model);$('detStatus').textContent='Camera stopped';}
+function rangeFor(p){const area=(p.bbox[2]*p.bbox[3])/(video.videoWidth*video.videoHeight);return area>.22?'NEAR':area>.07?'MID':'FAR'}
+function loop(){
+ if(!running)return;
+ if(video.readyState>=2){
+  const t0=performance.now();
+  model.detect(video).then(preds=>{
+   if(!running)return;
+   const ms=performance.now()-t0, threshold=Number($('threshold').value)/100;
+   latest=preds.filter(p=>p.score>=threshold);draw(latest);
+   $('count').textContent=latest.length;$('objectsHud').textContent=latest.length+' objects';$('speed').textContent=Math.round(ms)+' ms';
+   const thirds=[0,0,0];latest.forEach(p=>{const cx=p.bbox[0]+p.bbox[2]/2;thirds[cx<video.videoWidth/3?0:cx<video.videoWidth*2/3?1:2]++});
+   $('distribution').textContent=thirds.join(' / ');
+   const ranked=[...latest].sort((a,b)=>(b.bbox[2]*b.bbox[3])-(a.bbox[2]*a.bbox[3]));
+   if(ranked.length){const p=ranked[0],r=rangeFor(p);$('nearest').textContent=r;$('closestClass').textContent=p.class+' · '+Math.round(p.score*100)+'% · '+r;$('closestClass').className=r==='NEAR'?'warn':'tag';}
+   else{$('nearest').textContent='—';$('closestClass').textContent='No object';$('closestClass').className='safe'}
+   // Direction is only a visual suggestion based on which image third has fewer detections.
+   const min=Math.min(...thirds);const dirs=['LEFT','CENTRE','RIGHT'];$('direction').textContent=dirs[thirds.indexOf(min)]+' (heuristic)';
+   $('detStatus').textContent='Running';renderList(latest);
+   frames++;const now=performance.now();if(now-fpsAt>=1000){$('fps').textContent=frames+' FPS';frames=0;fpsAt=now}
+   const close=ranked[0]&&rangeFor(ranked[0])==='NEAR';
+   if(close&&$('sound').checked&&now-beepAt>1800){beepAt=now;beep()}
+   raf=requestAnimationFrame(loop);
+  }).catch(e=>{console.error(e);$('detStatus').textContent='Inference error';raf=requestAnimationFrame(loop)});
+ }else raf=requestAnimationFrame(loop);
+}
+function draw(preds){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ preds.forEach(p=>{
+  const [x,y,w,h]=p.bbox,near=rangeFor(p)==='NEAR';ctx.strokeStyle=near?'#ff6b75':'#45d5e8';ctx.lineWidth=Math.max(2,canvas.width/450);ctx.strokeRect(x,y,w,h);
+  const label=p.class+' '+Math.round(p.score*100)+'% · '+rangeFor(p);ctx.font=`${Math.max(13,canvas.width/55)}px system-ui`;const tw=ctx.measureText(label).width;
+  ctx.fillStyle=near?'#b32636':'#087f8c';ctx.fillRect(x,Math.max(0,y-27),tw+12,25);ctx.fillStyle='white';ctx.fillText(label,x+6,Math.max(18,y-9));
+ });
+}
+function renderList(ps){$('detections').innerHTML='';if(!ps.length){$('detections').textContent='No objects detected above threshold.';return}
+ ps.sort((a,b)=>b.score-a.score).slice(0,12).forEach(p=>{const d=document.createElement('div');d.className='row';const side=p.bbox[0]+p.bbox[2]/2<video.videoWidth/3?'Left':p.bbox[0]+p.bbox[2]/2<video.videoWidth*2/3?'Centre':'Right';d.innerHTML=`<span>${p.class} <span class="muted">${side}</span></span><b class="tag">${Math.round(p.score*100)}% · ${rangeFor(p)}</b>`;$('detections').appendChild(d)})}
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=660;g.gain.value=.07;o.start();o.stop(a.currentTime+.12)}catch(e){}}
+$('start').onclick=startCamera;$('stop').onclick=stopCamera;$('switch').onclick=async()=>{facing=facing==='environment'?'user':'environment';stopCamera();await startCamera()};
+$('threshold').oninput=e=>$('thresholdValue').textContent=e.target.value+'%';
+$('snapshot').onclick=()=>{const out=document.createElement('canvas');out.width=video.videoWidth;out.height=video.videoHeight;out.getContext('2d').drawImage(video,0,0);out.getContext('2d').drawImage(canvas,0,0);const a=document.createElement('a');a.download='amr-perception-'+Date.now()+'.png';a.href=out.toDataURL('image/png');a.click()};
+window.addEventListener('resize',resizeCanvas);window.addEventListener('beforeunload',stopCamera);
+loadModel();
+</script>
+</body></html>
