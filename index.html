@@ -98,15 +98,34 @@ $('fuseFrame').onclick=fuseFrame;$('buildCloud').onclick=buildCloud;$('resetClou
   sample.sort((a,b)=>a-b);
   const percentile=p=>sample[Math.min(sample.length-1,Math.floor((sample.length-1)*p))];
   const p10=percentile(.1),p50=percentile(.5),p90=percentile(.9);
-  const values=new Array(count);
-  for(let i=0;i<count;i++){const value=Number(d.data[i]);values[i]=Number.isFinite(value)?(value-lo)/(span||1):0}
-  depthField={width:d.width,height:d.height,values,rawMin:lo,rawMax:hi,validCount:valid,percentiles:{p10,p50,p90}};
-  const variation=span/Math.max(Math.abs(lo),Math.abs(hi),1e-9);
-  $('depthQuality').textContent='Depth map: '+d.width+' × '+d.height+' · valid '+valid+'/'+count+' · raw range '+lo.toFixed(4)+'–'+hi.toFixed(4)+' · P10/P50/P90 '+p10.toFixed(4)+' / '+p50.toFixed(4)+' / '+p90.toFixed(4)+' · '+(variation<.01?'Very low depth variation; check scene/model output.':'Depth variation detected. Compare near/far objects across repeated frames.');
-  $('depthMsg').textContent='Relative depth generated. These are model-relative values, not calibrated metres; diagnostics describe output variation, not accuracy.';
-  $('fusionStatus').textContent='Depth map ready. Tap Fuse detections + depth.';
-  $('cloudStatus').textContent='Depth map ready. Tap Build point cloud.';
-  log('depth_estimated',{width:d.width,height:d.height,valid,rawMin:lo,rawMax:hi,p10,p50,p90});
+  const values=new Array(count),bins=new Uint32Array(16),nearMinThreshold=lo+span*.01;
+  let nearMinCount=0;
+  for(let i=0;i<count;i++){
+   const value=Number(d.data[i]),finite=Number.isFinite(value);
+   values[i]=finite?(value-lo)/(span||1):0;
+   if(finite){
+    if(value<=nearMinThreshold)nearMinCount++;
+    const bin=Math.min(15,Math.max(0,Math.floor(values[i]*16)));
+    bins[bin]++;
+   }
+  }
+  const occupiedBins=Array.from(bins).filter(n=>n>0).length;
+  const nearMinPct=valid?nearMinCount/valid*100:100;
+  const percentileSpread=span?(p90-p10)/span:0;
+  let quality='Good variation',qualityDetail='Depth values are distributed across the scene; compare known near/far objects to assess ordering.';
+  if(!span||percentileSpread<=.02||nearMinPct>=80||occupiedBins<=2){
+   quality='Collapsed / mostly constant';
+   qualityDetail='Most pixels have little useful depth separation. Treat this depth map as invalid for spatial interpretation and capture a scene with clear near/far structure.';
+  }else if(percentileSpread<=.10||nearMinPct>=50||occupiedBins<=4){
+   quality='Low variation';
+   qualityDetail='Depth distribution is concentrated. Try a scene with objects at clearly different distances and repeat the estimate.';
+  }
+  depthField={width:d.width,height:d.height,values,rawMin:lo,rawMax:hi,validCount:valid,percentiles:{p10,p50,p90},nearMinPct,percentileSpread,occupiedBins,quality};
+  $('depthQuality').textContent='Depth map: '+d.width+' × '+d.height+' · valid '+valid+'/'+count+' · range '+lo.toFixed(4)+'–'+hi.toFixed(4)+' · P10/P50/P90 '+p10.toFixed(4)+' / '+p50.toFixed(4)+' / '+p90.toFixed(4)+' · near-min pixels '+nearMinPct.toFixed(1)+'% · occupied bins '+occupiedBins+'/16 · QUALITY: '+quality+'. '+qualityDetail;
+  $('depthMsg').textContent='Relative depth generated. These are model-relative values, not calibrated metres; quality status measures distribution only, not physical accuracy.';
+  $('fusionStatus').textContent=quality==='Collapsed / mostly constant'?'Depth map has collapsed output. Fusion may be misleading; capture another scene and estimate again.':'Depth map ready. Tap Fuse detections + depth.';
+  $('cloudStatus').textContent=quality==='Collapsed / mostly constant'?'Warning: current depth map has little useful variation. Point cloud may appear flat.':'Depth map ready. Tap Build point cloud.';
+  log('depth_estimated',{width:d.width,height:d.height,valid,rawMin:lo,rawMax:hi,p10,p50,p90,nearMinPct,percentileSpread,occupiedBins,quality});
  }catch(e){$('depthMsg').textContent='Depth inference error: '+e.message;$('depthQuality').textContent='Depth validation failed. Check camera input and model output.';console.error(e)}
  finally{$('runDepth').disabled=!depth}
 };
