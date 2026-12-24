@@ -25,6 +25,13 @@
 </div>
 <canvas id="featureCanvas" class="map" width="640" height="240"></canvas>
 <div class="note">Left: previous sampled frame · Right: current frame. Lines connect matched ORB keypoints. Low texture, blur, rapid motion and lighting changes can reduce matches.</div>
+<h3 style="font-size:13px;margin:18px 0 6px">V6.0 · Monocular multi-view reconstruction (experimental)</h3>
+<p class="note">Capture two overlapping keyframes from different phone positions. The app matches ORB features, estimates relative camera pose with the essential matrix, triangulates sparse 3D landmarks and displays the two-view reconstruction. Use a textured, static scene and move sideways rather than rotating in place. Scale is arbitrary; this is not a metric room map or SLAM.</p>
+<div class="controls"><button id="sfmCapture" class="primary" disabled>Capture keyframe 1</button><button id="sfmReconstruct" disabled>Capture keyframe 2 + reconstruct</button><button id="sfmClear">Clear reconstruction</button></div>
+<div id="sfmStatus" class="status">Start the camera and load OpenCV.js. Capture keyframe 1, move 30–50 cm sideways while keeping the same scene visible, then capture keyframe 2.</div>
+<div class="grid"><div class="card metric"><small>Keyframes</small><strong id="sfmFrames">0 / 2</strong></div><div class="card metric"><small>Feature matches</small><strong id="sfmMatches">—</strong></div><div class="card metric"><small>Pose inliers</small><strong id="sfmInliers">—</strong></div><div class="card metric"><small>Triangulated points</small><strong id="sfmPoints">0</strong></div></div>
+<canvas id="sfmCanvas" class="map" width="640" height="360"></canvas>
+<div class="note">Sparse two-view landmarks in an arbitrary coordinate frame. Drag is not enabled in this first prototype; clear and recapture after changing the scene.</div>
 <h3 style="font-size:13px;margin:14px 0 6px">V5.5 · Planar scale calibration & metric-motion foundation</h3><p class="note">Temporally smoothed motion from ORB matches. Optionally calibrate a local planar scale using a reference of known width. Results apply only near that reference plane; this is not full camera calibration, metric visual odometry or SLAM.</p>
 <div class="grid"><div class="card metric"><small>Motion inliers</small><strong id="motionInliers">—</strong></div><div class="card metric"><small>Inlier ratio</small><strong id="motionConfidence">—</strong></div><div class="card metric"><small>Image shift X / Y</small><strong id="motionShift">—</strong></div><div class="card metric"><small>Rotation proxy</small><strong id="motionRotation">—</strong></div><div class="card metric"><small>Image-plane velocity</small><strong id="motionVelocity">—</strong></div><div class="card metric"><small>Planar speed estimate</small><strong id="planarSpeed">Not calibrated</strong></div></div><div class="card"><b>Planar scale calibration</b><p class="note">Place a known-width reference in the scene at the same depth/plane as the area you want to measure. Enter its real width and its measured width in the 320 px feature image. This creates a local metres-per-pixel scale only for that plane.</p><div class="grid"><label class="status">Reference width (cm)<input id="referenceWidthCm" type="number" min="0.1" step="0.1" placeholder="e.g. 50" style="display:block;width:100%;padding:10px;margin-top:5px"></label><label class="status">Image width (pixels)<input id="referenceWidthPx" type="number" min="1" step="0.1" placeholder="e.g. 120" style="display:block;width:100%;padding:10px;margin-top:5px"></label></div><div class="controls"><button id="applyPlanarCalibration" class="primary">Apply planar calibration</button><button id="clearPlanarCalibration">Clear calibration</button></div><div id="planarCalibrationStatus" class="status">Not calibrated. Enter a known reference width and its measured pixel width.</div><div class="grid"><div class="card metric"><small>Planar displacement</small><strong id="planarDisplacement">—</strong></div><div class="card metric"><small>Planar speed</small><strong id="planarSpeedMps">—</strong></div></div></div><canvas id="motionCanvas" class="map" width="640" height="300"></canvas><div id="motionStatus" class="status">Start feature tracking to estimate relative image-plane motion.</div><div class="controls"><button id="clearMotion">Reset motion trace</button></div>
 <h3 style="font-size:13px;margin:14px 0 6px">V5.6.1 · Depth diagnostics & point-cloud visualization</h3><p class="note">Depth preview uses robust percentile contrast. Point cloud is automatically centred and fitted to the canvas, with depth-based colour and adjustable depth exaggeration. These changes improve inspection only; they do not create metric depth.</p><div class="card"><b>Point-cloud display</b><label class="status" style="display:block">Depth exaggeration <input id="depthExaggeration" type="range" min="0.5" max="5" step="0.25" value="1" style="width:100%"></label><div id="cloudDiagnostics" class="status">Depth diagnostics appear after building the point cloud.</div></div><p class="note">Enter camera intrinsic parameters in pixels (fx, fy, cx, cy) for the current camera and image resolution. Values can come from a checkerboard calibration tool. Manual entry is not automatic calibration. Depth remains relative, so the resulting point cloud is not metric.</p><div class="card"><b>Camera intrinsic profile</b><div class="grid"><label class="status">Focal length fx (px)<input id="intrinsicFx" type="number" min="1" step="0.1" placeholder="e.g. 280" style="display:block;width:100%;padding:10px;margin-top:5px"></label><label class="status">Focal length fy (px)<input id="intrinsicFy" type="number" min="1" step="0.1" placeholder="e.g. 280" style="display:block;width:100%;padding:10px;margin-top:5px"></label><label class="status">Principal point cx (px)<input id="intrinsicCx" type="number" min="0" step="0.1" placeholder="image centre X" style="display:block;width:100%;padding:10px;margin-top:5px"></label><label class="status">Principal point cy (px)<input id="intrinsicCy" type="number" min="0" step="0.1" placeholder="image centre Y" style="display:block;width:100%;padding:10px;margin-top:5px"></label></div><div class="controls"><button id="applyIntrinsics" class="primary">Apply intrinsics</button><button id="clearIntrinsics">Use default projection</button></div><div id="intrinsicStatus" class="status">Using approximate default projection. Enter calibrated values for this camera and depth-map resolution.</div></div><h3 style="font-size:13px;margin:14px 0 6px">Depth point cloud (relative 3D)</h3><p class="note">Converts the model's relative inverse-depth ordering into positive pseudo-distance before pinhole unprojection. Uses applied camera intrinsics when available. Perspective point cloud; drag to rotate. Not metric or SLAM.</p><div class="controls"><button id="buildCloud">Build point cloud</button><button id="resetCloud">Reset view</button></div><canvas id="cloud" class="map" width="640" height="360"></canvas><div id="cloudStatus" class="status">Run depth estimation, then build the point cloud.</div></div></section>
@@ -422,6 +429,67 @@ function clearFeatureView(){
  featureCtx.fillStyle='#06101d';featureCtx.fillRect(0,0,featureCanvas.width,featureCanvas.height);
  $('featureStatus').textContent='Feature history cleared.';
 }
+
+
+let sfmKeyframe=null,sfmPoints=[];
+function sfmSetStatus(msg){$('sfmStatus').textContent=msg}
+function sfmReleaseFrame(f){if(!f)return;if(f.gray)f.gray.delete();if(f.kp)f.kp.delete();if(f.desc)f.desc.delete()}
+function sfmCaptureFrame(){
+ const sample=document.createElement('canvas');sample.width=320;sample.height=240;
+ sample.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,320,240);
+ const rgba=cv.imread(sample),gray=new cv.Mat(),kp=new cv.KeyPointVector(),desc=new cv.Mat(),mask=new cv.Mat();
+ try{cv.cvtColor(rgba,gray,cv.COLOR_RGBA2GRAY);orb.detectAndCompute(gray,mask,kp,desc);if(kp.size()<30||desc.empty())throw new Error('Too few usable features. Aim at a textured, well-lit scene.');return{gray:gray.clone(),kp,desc:desc.clone()}}
+ catch(e){kp.delete();desc.delete();gray.delete();throw e}
+ finally{rgba.delete();gray.delete();mask.delete()}
+}
+function sfmClear(){
+ sfmReleaseFrame(sfmKeyframe);sfmKeyframe=null;sfmPoints=[];
+ $('sfmFrames').textContent='0 / 2';$('sfmMatches').textContent='—';$('sfmInliers').textContent='—';$('sfmPoints').textContent='0';
+ const c=$('sfmCanvas'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#06101d';g.fillRect(0,0,c.width,c.height);
+ $('sfmCapture').disabled=!cvReady||!live;$('sfmReconstruct').disabled=true;
+ sfmSetStatus('Cleared. Capture keyframe 1, then move sideways and capture keyframe 2.');
+}
+function sfmDraw(points){
+ const c=$('sfmCanvas'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#06101d';g.fillRect(0,0,c.width,c.height);
+ if(!points.length){g.fillStyle='#9fb1c8';g.font='16px system-ui';g.fillText('No triangulated landmarks',18,30);return}
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),zs=points.map(p=>p[2]);
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),span=Math.max(maxX-minX,maxY-minY,1e-5),scale=270/span;
+ points.forEach(p=>{const x=320+(p[0]-(minX+maxX)/2)*scale,y=180-(p[1]-(minY+maxY)/2)*scale;g.fillStyle='#43d9e8';g.beginPath();g.arc(x,y,2.2,0,Math.PI*2);g.fill()});
+ g.fillStyle='#dce8f7';g.font='12px system-ui';g.fillText('Sparse two-view points · arbitrary scale',12,20);
+}
+function sfmReconstructPair(){
+ let second=null,knn=null,pts1=null,pts2=null,E=null,poseMask=null,K=null,R=null,t=null,P1=null,P2=null,hom=null;
+ try{
+  second=sfmCaptureFrame();knn=new cv.DMatchVectorVector();bfMatcher.knnMatch(sfmKeyframe.desc,second.desc,knn,2);
+  const pairs=[];for(let i=0;i<knn.size();i++){const q=knn.get(i);if(q.size()>=2){const a=q.get(0),b=q.get(1);if(a.distance<0.75*b.distance&&a.distance<72)pairs.push({a,b})}q.delete()}
+  $('sfmMatches').textContent=String(pairs.length);
+  if(pairs.length<12)throw new Error('Only '+pairs.length+' good matches. Retake with more overlap, texture and slower movement.');
+  const p1=[],p2=[];pairs.forEach(({a,b})=>{const x=sfmKeyframe.kp.get(a.queryIdx).pt,y=second.kp.get(a.trainIdx).pt;p1.push(x.x,x.y);p2.push(y.x,y.y)});
+  pts1=cv.matFromArray(pairs.length,1,cv.CV_32FC2,p1);pts2=cv.matFromArray(pairs.length,1,cv.CV_32FC2,p2);
+  const fx=Number($('intrinsicFx')?.value)||320,fy=Number($('intrinsicFy')?.value)||320,cx=Number($('intrinsicCx')?.value)||160,cy=Number($('intrinsicCy')?.value)||120;
+  K=cv.matFromArray(3,3,cv.CV_64F,[fx,0,cx,0,fy,cy,0,0,1]);poseMask=new cv.Mat();
+  if(typeof cv.findEssentialMat!=='function'||typeof cv.recoverPose!=='function'||typeof cv.triangulatePoints!=='function')throw new Error('This OpenCV.js build lacks essential-matrix, pose-recovery or triangulation APIs. Feature capture succeeded; reconstruction needs a fuller OpenCV.js build.');
+  E=cv.findEssentialMat(pts1,pts2,K,cv.RANSAC,0.999,1.5,poseMask);
+  if(!E||E.empty())throw new Error('Essential-matrix estimation failed. Try a larger sideways translation with overlapping views.');
+  R=new cv.Mat();t=new cv.Mat();const inliers=cv.recoverPose(E,pts1,pts2,K,R,t,poseMask);
+  $('sfmInliers').textContent=String(inliers);
+  if(inliers<8)throw new Error('Only '+inliers+' pose inliers. Increase parallax and retake.');
+  const zero=cv.Mat.zeros(3,1,cv.CV_64F),I=cv.Mat.eye(3,3,cv.CV_64F),Rt=cv.Mat.zeros(3,4,cv.CV_64F),Rt2=cv.Mat.zeros(3,4,cv.CV_64F);
+  for(let row=0;row<3;row++){for(let col=0;col<3;col++){Rt.doublePtr(row,col)[0]=I.doubleAt(row,col);Rt2.doublePtr(row,col)[0]=R.doubleAt(row,col)}Rt2.doublePtr(row,3)[0]=t.doubleAt(row,0)}
+  P1=new cv.Mat();P2=new cv.Mat();cv.gemm(K,Rt,1,new cv.Mat(),0,P1);cv.gemm(K,Rt2,1,new cv.Mat(),0,P2);
+  const inlier1=[],inlier2=[];for(let i=0;i<pairs.length;i++){if(poseMask.data[i]){inlier1.push(p1[i*2],p1[i*2+1]);inlier2.push(p2[i*2],p2[i*2+1])}}
+  const a=cv.matFromArray(inlier1.length/2,1,cv.CV_32FC2,inlier1),b=cv.matFromArray(inlier2.length/2,1,cv.CV_32FC2,inlier2);hom=new cv.Mat();
+  cv.triangulatePoints(P1,P2,a,b,hom);sfmPoints=[];
+  for(let i=0;i<hom.cols;i++){const w=hom.doubleAt(3,i);if(Math.abs(w)<1e-8)continue;const x=hom.doubleAt(0,i)/w,y=hom.doubleAt(1,i)/w,z=hom.doubleAt(2,i)/w;if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)&&z>0&&Math.abs(x)<100&&Math.abs(y)<100&&z<100)sfmPoints.push([x,y,z])}
+  a.delete();b.delete();$('sfmPoints').textContent=String(sfmPoints.length);sfmDraw(sfmPoints);
+  if(sfmPoints.length<8)throw new Error('Pose estimated, but too few valid triangulated points. Try more sideways movement and better scene texture.');
+  sfmSetStatus('Two-view sparse reconstruction created: '+sfmPoints.length+' points from '+inliers+' pose inliers. Scale is arbitrary; this is not a dense room mesh or metric map.');
+ }catch(e){sfmSetStatus('Reconstruction not completed: '+e.message);console.error(e)}
+ finally{if(second)sfmReleaseFrame(second);[knn,pts1,pts2,E,poseMask,K,R,t,P1,P2,hom].forEach(x=>{if(x&&typeof x.delete==='function')x.delete()})}
+}
+$('sfmCapture').onclick=()=>{try{if(!cvReady||!live)throw new Error('Start camera and load OpenCV.js first.');sfmReleaseFrame(sfmKeyframe);sfmKeyframe=sfmCaptureFrame();$('sfmFrames').textContent='1 / 2';$('sfmCapture').disabled=true;$('sfmReconstruct').disabled=false;sfmSetStatus('Keyframe 1 captured. Move the phone 30–50 cm sideways while keeping the same room features visible, then tap Capture keyframe 2 + reconstruct.')}catch(e){sfmSetStatus(e.message)}};
+$('sfmReconstruct').onclick=()=>{if(!sfmKeyframe)return;sfmSetStatus('Matching keyframes and estimating relative camera pose…');sfmReconstructPair();$('sfmFrames').textContent='2 / 2';$('sfmCapture').disabled=false;$('sfmReconstruct').disabled=true};
+$('sfmClear').onclick=sfmClear;
 
 function drawMap(ps){let c=$('map'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.strokeStyle='#263d58';for(let y=0;y<c.height;y+=40){x.beginPath();x.moveTo(0,y);x.lineTo(c.width,y);x.stroke()}x.fillStyle='#4bd7e8';x.beginPath();x.arc(320,330,8,0,7);x.fill();ps.forEach(p=>{let xx=320+(p.bbox[0]+p.bbox[2]/2-v.videoWidth/2)/v.videoWidth*500,yy=35+(p.bbox[1]+p.bbox[3]/2)/v.videoHeight*270;if(!landmarks.some(l=>l.id===p.id))landmarks.push({id:p.id,x:xx,y:yy,label:p.class});});landmarks.forEach(l=>{x.fillStyle='#ffc66b';x.beginPath();x.arc(l.x,l.y,4,0,7);x.fill();x.fillStyle='white';x.font='10px system-ui';x.fillText(l.label,l.x+5,l.y-4)});$('landmarks').textContent=landmarks.length+' pseudo-3D landmarks'}
 $('loadCv').onclick=loadOpenCV;
