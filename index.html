@@ -26,8 +26,8 @@
 <canvas id="featureCanvas" class="map" width="640" height="240"></canvas>
 <div class="note">Left: previous sampled frame · Right: current frame. Lines connect matched ORB keypoints. Low texture, blur, rapid motion and lighting changes can reduce matches.</div>
 <h3 style="font-size:13px;margin:18px 0 6px">V6.0 · Monocular multi-view reconstruction (experimental)</h3>
-<p class="note">Capture two overlapping keyframes from different phone positions. The app matches ORB features, estimates relative camera pose with the essential matrix, triangulates sparse 3D landmarks and displays the two-view reconstruction. Use a textured, static scene and move sideways rather than rotating in place. Scale is arbitrary; this is not a metric room map or SLAM.</p>
-<div class="controls"><button id="sfmCapture" class="primary" disabled>Capture keyframe 1</button><button id="sfmReconstruct" disabled>Capture keyframe 2 + reconstruct</button><button id="sfmClear">Clear reconstruction</button></div>
+<p class="note">Collect up to six independent two-view sparse reconstructions against one fixed anchor. Each added view is matched to the anchor and triangulated using its own recovered unit-baseline pose. Because monocular translation scale is unknown and independently normalized for each pair, the displayed combined point cloud is only an exploratory landmark collection—not a geometrically consistent room map. Use a textured, static scene and avoid pure rotation. It is not a dense mesh, metric map or SLAM.</p>
+<div class="controls"><button id="sfmCapture" class="primary" disabled>Capture keyframe 1</button><button id="sfmReconstruct" disabled>Add view + reconstruct</button><button id="sfmClear">Clear reconstruction</button></div>
 <div id="sfmStatus" class="status">Start the camera and load OpenCV.js. Capture keyframe 1, move 30–50 cm sideways while keeping the same scene visible, then capture keyframe 2.</div>
 <div class="grid"><div class="card metric"><small>Keyframes</small><strong id="sfmFrames">0 / 2</strong></div><div class="card metric"><small>Feature matches</small><strong id="sfmMatches">—</strong></div><div class="card metric"><small>Pose inliers</small><strong id="sfmInliers">—</strong></div><div class="card metric"><small>Triangulated points</small><strong id="sfmPoints">0</strong></div></div>
 <canvas id="sfmCanvas" class="map" width="640" height="360"></canvas>
@@ -431,7 +431,7 @@ function clearFeatureView(){
 }
 
 
-let sfmKeyframe=null,sfmPoints=[];
+let sfmKeyframe=null,sfmPoints=[],sfmViewCount=0;
 function sfmSetStatus(msg){$('sfmStatus').textContent=msg}
 function sfmReleaseFrame(f){if(!f)return;if(f.gray)f.gray.delete();if(f.kp)f.kp.delete();if(f.desc)f.desc.delete()}
 function sfmCaptureFrame(){
@@ -444,7 +444,7 @@ function sfmCaptureFrame(){
 }
 function sfmClear(){
  sfmReleaseFrame(sfmKeyframe);sfmKeyframe=null;sfmPoints=[];
- $('sfmFrames').textContent='0 / 2';$('sfmMatches').textContent='—';$('sfmInliers').textContent='—';$('sfmPoints').textContent='0';
+ sfmViewCount=0;$('sfmFrames').textContent='0 / 6';$('sfmMatches').textContent='—';$('sfmInliers').textContent='—';$('sfmPoints').textContent='0';
  const c=$('sfmCanvas'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#06101d';g.fillRect(0,0,c.width,c.height);
  $('sfmCapture').disabled=!cvReady||!live;$('sfmReconstruct').disabled=true;
  sfmSetStatus('Cleared. Capture keyframe 1, then move sideways and capture keyframe 2.');
@@ -455,7 +455,7 @@ function sfmDraw(points){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),zs=points.map(p=>p[2]);
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),span=Math.max(maxX-minX,maxY-minY,1e-5),scale=270/span;
  points.forEach(p=>{const x=320+(p[0]-(minX+maxX)/2)*scale,y=180-(p[1]-(minY+maxY)/2)*scale;g.fillStyle='#43d9e8';g.beginPath();g.arc(x,y,2.2,0,Math.PI*2);g.fill()});
- g.fillStyle='#dce8f7';g.font='12px system-ui';g.fillText('Sparse two-view points · arbitrary scale',12,20);
+ g.fillStyle='#dce8f7';g.font='12px system-ui';g.fillText('Pairwise sparse landmarks · independent scale',12,20);
 }
 function sfmReconstructPair(){
  let second=null,knn=null,pts1=null,pts2=null,E=null,poseMask=null,K=null,R=null,t=null,P1=null,P2=null,hom=null;
@@ -479,16 +479,19 @@ function sfmReconstructPair(){
   P1=new cv.Mat();P2=new cv.Mat();cv.gemm(K,Rt,1,new cv.Mat(),0,P1);cv.gemm(K,Rt2,1,new cv.Mat(),0,P2);
   const inlier1=[],inlier2=[];for(let i=0;i<pairs.length;i++){if(poseMask.data[i]){inlier1.push(p1[i*2],p1[i*2+1]);inlier2.push(p2[i*2],p2[i*2+1])}}
   const a=cv.matFromArray(inlier1.length/2,1,cv.CV_32FC2,inlier1),b=cv.matFromArray(inlier2.length/2,1,cv.CV_32FC2,inlier2);hom=new cv.Mat();
-  cv.triangulatePoints(P1,P2,a,b,hom);sfmPoints=[];
-  for(let i=0;i<hom.cols;i++){const w=hom.doubleAt(3,i);if(Math.abs(w)<1e-8)continue;const x=hom.doubleAt(0,i)/w,y=hom.doubleAt(1,i)/w,z=hom.doubleAt(2,i)/w;if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)&&z>0&&Math.abs(x)<100&&Math.abs(y)<100&&z<100)sfmPoints.push([x,y,z])}
-  a.delete();b.delete();$('sfmPoints').textContent=String(sfmPoints.length);sfmDraw(sfmPoints);
+  cv.triangulatePoints(P1,P2,a,b,hom);const newPoints=[];
+  for(let i=0;i<hom.cols;i++){const w=hom.doubleAt(3,i);if(Math.abs(w)<1e-8)continue;const x=hom.doubleAt(0,i)/w,y=hom.doubleAt(1,i)/w,z=hom.doubleAt(2,i)/w;if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)&&z>0&&Math.abs(x)<100&&Math.abs(y)<100&&z<100)newPoints.push([x,y,z])}
+  a.delete();b.delete();
+  newPoints.forEach(p=>sfmPoints.push(p));
+  $('sfmPoints').textContent=String(sfmPoints.length);sfmDraw(sfmPoints);
   if(sfmPoints.length<8)throw new Error('Pose estimated, but too few valid triangulated points. Try more sideways movement and better scene texture.');
-  sfmSetStatus('Two-view sparse reconstruction created: '+sfmPoints.length+' points from '+inliers+' pose inliers. Scale is arbitrary; this is not a dense room mesh or metric map.');
- }catch(e){sfmSetStatus('Reconstruction not completed: '+e.message);console.error(e)}
+  sfmSetStatus('View '+(sfmViewCount+1)+' triangulated against anchor. Collected '+sfmPoints.length+' landmarks. Note: each pair has independent arbitrary scale, so the combined cloud is not globally consistent.');
+  return true;
+ }catch(e){sfmSetStatus('View not added: '+e.message+' Keep more overlap with keyframe 1, then retry.');console.error(e);return false}
  finally{if(second)sfmReleaseFrame(second);[knn,pts1,pts2,E,poseMask,K,R,t,P1,P2,hom].forEach(x=>{if(x&&typeof x.delete==='function')x.delete()})}
 }
-$('sfmCapture').onclick=()=>{try{if(!cvReady||!live)throw new Error('Start camera and load OpenCV.js first.');sfmReleaseFrame(sfmKeyframe);sfmKeyframe=sfmCaptureFrame();$('sfmFrames').textContent='1 / 2';$('sfmCapture').disabled=true;$('sfmReconstruct').disabled=false;sfmSetStatus('Keyframe 1 captured. Move the phone 30–50 cm sideways while keeping the same room features visible, then tap Capture keyframe 2 + reconstruct.')}catch(e){sfmSetStatus(e.message)}};
-$('sfmReconstruct').onclick=()=>{if(!sfmKeyframe)return;sfmSetStatus('Matching keyframes and estimating relative camera pose…');sfmReconstructPair();$('sfmFrames').textContent='2 / 2';$('sfmCapture').disabled=false;$('sfmReconstruct').disabled=true};
+$('sfmCapture').onclick=()=>{try{if(!cvReady||!live)throw new Error('Start camera and load OpenCV.js first.');sfmReleaseFrame(sfmKeyframe);sfmKeyframe=sfmCaptureFrame();sfmViewCount=1;$('sfmFrames').textContent='1 / 6';$('sfmCapture').disabled=true;$('sfmReconstruct').disabled=false;sfmSetStatus('Anchor keyframe captured. Move 30–50 cm sideways, keep the same scene visible, then tap Add view + reconstruct. Repeat from up to five positions.')}catch(e){sfmSetStatus(e.message)}};
+$('sfmReconstruct').onclick=()=>{if(!sfmKeyframe||sfmViewCount<1)return;if(sfmViewCount>=6){$('sfmReconstruct').disabled=true;return}sfmSetStatus('Matching this view to anchor keyframe 1 and triangulating landmarks…');const ok=sfmReconstructPair();if(ok){sfmViewCount++;$('sfmFrames').textContent=sfmViewCount+' / 6';if(sfmViewCount>=6){$('sfmReconstruct').disabled=true;sfmSetStatus('Six-view sparse map complete. Clear reconstruction to scan another scene.')}}};
 $('sfmClear').onclick=sfmClear;
 
 function drawMap(ps){let c=$('map'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.strokeStyle='#263d58';for(let y=0;y<c.height;y+=40){x.beginPath();x.moveTo(0,y);x.lineTo(c.width,y);x.stroke()}x.fillStyle='#4bd7e8';x.beginPath();x.arc(320,330,8,0,7);x.fill();ps.forEach(p=>{let xx=320+(p.bbox[0]+p.bbox[2]/2-v.videoWidth/2)/v.videoWidth*500,yy=35+(p.bbox[1]+p.bbox[3]/2)/v.videoHeight*270;if(!landmarks.some(l=>l.id===p.id))landmarks.push({id:p.id,x:xx,y:yy,label:p.class});});landmarks.forEach(l=>{x.fillStyle='#ffc66b';x.beginPath();x.arc(l.x,l.y,4,0,7);x.fill();x.fillStyle='white';x.font='10px system-ui';x.fillText(l.label,l.x+5,l.y-4)});$('landmarks').textContent=landmarks.length+' pseudo-3D landmarks'}
