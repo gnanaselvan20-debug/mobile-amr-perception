@@ -26,7 +26,7 @@
 <canvas id="featureCanvas" class="map" width="640" height="240"></canvas>
 <div class="note">Left: previous sampled frame · Right: current frame. Lines connect matched ORB keypoints. Low texture, blur, rapid motion and lighting changes can reduce matches.</div>
 <h3 style="font-size:13px;margin:18px 0 6px">V6.0 · Monocular multi-view reconstruction (experimental)</h3>
-<p class="note">Build a sparse multi-view room map from up to six phone views. Capture keyframe 1 as the fixed anchor, then move sideways 30–50 cm per view while keeping the anchor scene visible. Each new view is matched back to the anchor, relative pose is estimated with the essential matrix, and triangulated landmarks are accumulated in the anchor coordinate frame. Use a textured, static scene and avoid pure rotation. Scale is arbitrary; this is not a dense mesh, metric room map or SLAM.</p>
+<p class="note">Collect up to six independent two-view sparse reconstructions against one fixed anchor. Each added view is matched to the anchor and triangulated using its own recovered unit-baseline pose. Because monocular translation scale is unknown and independently normalized for each pair, the displayed combined point cloud is only an exploratory landmark collection—not a geometrically consistent room map. Use a textured, static scene and avoid pure rotation. It is not a dense mesh, metric map or SLAM.</p>
 <div class="controls"><button id="sfmCapture" class="primary" disabled>Capture keyframe 1</button><button id="sfmReconstruct" disabled>Add view + reconstruct</button><button id="sfmClear">Clear reconstruction</button></div>
 <div id="sfmStatus" class="status">Start the camera and load OpenCV.js. Capture keyframe 1, move 30–50 cm sideways while keeping the same scene visible, then capture keyframe 2.</div>
 <div class="grid"><div class="card metric"><small>Keyframes</small><strong id="sfmFrames">0 / 2</strong></div><div class="card metric"><small>Feature matches</small><strong id="sfmMatches">—</strong></div><div class="card metric"><small>Pose inliers</small><strong id="sfmInliers">—</strong></div><div class="card metric"><small>Triangulated points</small><strong id="sfmPoints">0</strong></div></div>
@@ -455,7 +455,7 @@ function sfmDraw(points){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),zs=points.map(p=>p[2]);
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),span=Math.max(maxX-minX,maxY-minY,1e-5),scale=270/span;
  points.forEach(p=>{const x=320+(p[0]-(minX+maxX)/2)*scale,y=180-(p[1]-(minY+maxY)/2)*scale;g.fillStyle='#43d9e8';g.beginPath();g.arc(x,y,2.2,0,Math.PI*2);g.fill()});
- g.fillStyle='#dce8f7';g.font='12px system-ui';g.fillText('Sparse two-view points · arbitrary scale',12,20);
+ g.fillStyle='#dce8f7';g.font='12px system-ui';g.fillText('Pairwise sparse landmarks · independent scale',12,20);
 }
 function sfmReconstructPair(){
  let second=null,knn=null,pts1=null,pts2=null,E=null,poseMask=null,K=null,R=null,t=null,P1=null,P2=null,hom=null;
@@ -485,7 +485,7 @@ function sfmReconstructPair(){
   newPoints.forEach(p=>sfmPoints.push(p));
   $('sfmPoints').textContent=String(sfmPoints.length);sfmDraw(sfmPoints);
   if(sfmPoints.length<8)throw new Error('Pose estimated, but too few valid triangulated points. Try more sideways movement and better scene texture.');
-  sfmSetStatus('View '+(sfmViewCount+1)+' aligned to anchor. Accumulated '+sfmPoints.length+' sparse landmarks from '+inliers+' pose inliers. Keep the original scene visible in the next view. Scale is arbitrary; not a dense mesh or metric map.');
+  sfmSetStatus('View '+(sfmViewCount+1)+' triangulated against anchor. Collected '+sfmPoints.length+' landmarks. Note: each pair has independent arbitrary scale, so the combined cloud is not globally consistent.');
   return true;
  }catch(e){sfmSetStatus('View not added: '+e.message+' Keep more overlap with keyframe 1, then retry.');console.error(e);return false}
  finally{if(second)sfmReleaseFrame(second);[knn,pts1,pts2,E,poseMask,K,R,t,P1,P2,hom].forEach(x=>{if(x&&typeof x.delete==='function')x.delete()})}
