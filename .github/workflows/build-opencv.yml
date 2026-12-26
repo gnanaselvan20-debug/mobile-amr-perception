@@ -71,7 +71,7 @@ jobs:
             --cmake_option=-DBUILD_PERF_TESTS=OFF \
             --cmake_option=-DBUILD_EXAMPLES=OFF
 
-      - name: Verify generated C++ and JavaScript bindings
+      - name: Verify generated C++ bindings and runtime API
         run: |
           set -e
           CPP="build-opencv/modules/js_bindings_generator/gen/bindings.cpp"
@@ -79,16 +79,27 @@ jobs:
           test -s "$CPP"
           test -s "$JS"
           for api in findEssentialMat recoverPose triangulatePoints; do
-            if ! grep -q "$api" "$CPP"; then
-              echo "Missing generated C++ binding: $api"
-              exit 1
-            fi
-            if ! grep -q "$api" "$JS"; then
-              echo "Missing generated JavaScript export: $api"
-              exit 1
-            fi
+            grep -q "$api" "$CPP" || { echo "Missing generated C++ binding: $api"; exit 1; }
           done
-          echo "All required APIs are present in generated C++ bindings and JavaScript bundle."
+          node --input-type=commonjs <<'JS'
+          const path = require('path');
+          const factory = require(path.resolve('build-opencv/bin/opencv.js'));
+          (async () => {
+            const cv = await factory({
+              locateFile: (file) => path.resolve('build-opencv/bin', file)
+            });
+            const required = ['findEssentialMat', 'recoverPose', 'triangulatePoints'];
+            const missing = required.filter((name) => typeof cv[name] !== 'function');
+            if (missing.length) {
+              console.error('Missing runtime-callable OpenCV.js APIs:', missing.join(', '));
+              process.exit(1);
+            }
+            console.log('OpenCV.js runtime APIs verified:', required.join(', '));
+          })().catch((error) => {
+            console.error('OpenCV.js runtime initialization failed:', error);
+            process.exit(1);
+          });
+          JS
 
       - name: Package generated runtime
         run: |
