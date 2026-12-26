@@ -329,7 +329,7 @@ async function loadOpenCV(){
    const loadScript=(src)=>new Promise((ok,no)=>{const script=document.createElement('script');script.src=src;script.async=true;script.onload=ok;script.onerror=()=>{script.remove();no(new Error('Could not load '+src))};document.head.appendChild(script)});
    window.Module.locateFile=(path)=>new URL('./vendor/'+path,document.baseURI).href;
    try{await loadScript('./vendor/opencv.js');}
-   catch(localError){console.warn('Custom OpenCV.js not available; trying public fallback.',localError);await loadScript('https://docs.opencv.org/4.x/opencv.js');}
+   catch(localError){console.warn('Custom OpenCV.js not available; trying public fallback.',localError);if(window.Module)delete window.Module.locateFile;await loadScript('https://docs.opencv.org/4.x/opencv.js');}
   });
   if(!window.cv || !window.cv.Mat)throw new Error('OpenCV.js runtime did not initialize');
   orb=createOrbDetector(350);
