@@ -1,9 +1,9 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>Mobile AMR Intelligence Console V5.7.0</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>Mobile AMR Intelligence Console V6.3.0</title>
 <style>
 :root{color-scheme:dark;--bg:#09111e;--p:#142136;--line:#2a3b54;--muted:#9aabc1;--cyan:#4bd7e8;--green:#55d69b;--amber:#ffc66b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef5ff;font:14px system-ui}header{padding:14px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}.muted,small{color:var(--muted)}main{max-width:950px;margin:auto;padding:12px}.tabs,.controls{display:flex;gap:7px;overflow:auto;flex-wrap:wrap;margin:10px 0}.tabs button{white-space:nowrap}.tab,button{border:1px solid #3a506e;background:#1b2b42;color:#fff;border-radius:9px;padding:10px 12px;font-weight:600}.active,.primary{background:#087f8c!important}.view{display:none}.view.active{display:block}.camera{position:relative;aspect-ratio:4/3;background:#03070d;border:1px solid var(--line);border-radius:14px;overflow:hidden}.camera video,.camera canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted)}.hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between}.hud span{background:#07111ddd;padding:5px 8px;border-radius:7px;font-size:11px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.card{background:var(--p);border:1px solid var(--line);border-radius:12px;padding:11px;margin-top:9px}.metric strong{display:block;font-size:21px;margin-top:4px}.row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:12px}.row:first-of-type{border:0}canvas.map{width:100%;height:260px;background:#06101d;border:1px solid var(--line);border-radius:10px}.status{font-size:12px;color:var(--muted);margin:8px 0}input{max-width:100%}.note{font-size:11px;line-height:1.5;color:var(--muted)}@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}.camera{aspect-ratio:16/9}}
 .sfm-live-wrap{margin:12px 0 16px;padding:10px;border:1px solid var(--line);border-radius:14px;background:#0a1729}.sfm-live-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}.sfm-live-head span{color:#55d69b;font-weight:700}.sfm-live-camera{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#02070d}.sfm-live-camera video{width:100%;height:100%;object-fit:cover;display:block}.sfm-live-camera #sfmLiveEmpty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:12px}.sfm-live-tag{position:absolute;top:8px;left:8px;padding:4px 7px;border-radius:6px;background:#b42318;color:white;font-size:10px;font-weight:700;letter-spacing:.5px}
 </style></head><body>
-<header><div><h1>Mobile AMR · Intelligence Console</h1><small>Visual features + YOLO + depth fusion · V5.7.0</small></div><b id="status" style="color:#55d69b">LOADING</b></header><main>
+<header><div><h1>Mobile AMR · Intelligence Console</h1><small>Visual features + YOLO + depth fusion · V6.3.0</small></div><b id="status" style="color:#55d69b">LOADING</b></header><main>
 <nav class="tabs"><button class="tab active" data-v="vision">Live Vision</button><button class="tab" data-v="depth">Depth & Space</button><button class="tab" data-v="warehouse">Warehouse AI</button><button class="tab" data-v="mapping">3D Mapping</button><button class="tab" data-v="analytics">Analytics</button></nav>
 <section id="vision" class="view active"><div class="camera"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="empty" id="empty">Camera is off · Start camera</div><div class="hud"><span id="fps">0 FPS</span><span id="hudcount">0 objects</span></div></div>
 <div class="controls"><button class="primary" id="start" disabled>Start camera</button><button id="stop" disabled>Stop</button><button id="switch" disabled>Switch camera</button><button id="snapshot" disabled>Snapshot</button><button id="record">Start recording</button></div>
@@ -27,9 +27,10 @@
 <canvas id="featureCanvas" class="map" width="640" height="240"></canvas>
 <div class="note">Left: previous sampled frame · Right: current frame. Lines connect matched ORB keypoints. Low texture, blur, rapid motion and lighting changes can reduce matches.</div>
 <div class="sfm-live-wrap"><div class="sfm-live-head"><b>Live camera · reconstruction view</b><span id="sfmLiveState">CAMERA OFF</span></div><div class="sfm-live-camera"><video id="sfmLiveVideo" autoplay muted playsinline></video><div id="sfmLiveEmpty">Start camera in Live Vision to begin</div><span class="sfm-live-tag">LIVE</span></div><p class="note">Keep this preview visible while moving the phone. The reconstruction captures directly from the same camera stream.</p></div>
-<h3 style="font-size:13px;margin:18px 0 6px">V6.0 · Monocular multi-view reconstruction (experimental)</h3>
-<p class="note">Collect up to six independent two-view sparse reconstructions against one fixed anchor. Each added view is matched to the anchor and triangulated using its own recovered unit-baseline pose. Because monocular translation scale is unknown and independently normalized for each pair, the displayed combined point cloud is only an exploratory landmark collection—not a geometrically consistent room map. Use a textured, static scene and avoid pure rotation. It is not a dense mesh, metric map or SLAM.</p>
+<h3 style="font-size:13px;margin:18px 0 6px">V6.3.0 · Monocular reconstruction diagnostics</h3>
+<p class="note">OpenCV.js capability-gated experimental reconstruction. The current hosted OpenCV tutorial build may omit the calib3d APIs needed for pose recovery and triangulation. The app checks these APIs before enabling capture; feature matching remains available independently. Each added view is matched to the anchor and triangulated using its own recovered unit-baseline pose. Because monocular translation scale is unknown and independently normalized for each pair, the displayed combined point cloud is only an exploratory landmark collection—not a geometrically consistent room map. Use a textured, static scene and avoid pure rotation. It is not a dense mesh, metric map or SLAM.</p>
 <div class="controls"><button id="sfmCapture" class="primary" disabled>Capture keyframe 1</button><button id="sfmReconstruct" disabled>Add view + reconstruct</button><button id="sfmClear">Clear reconstruction</button></div>
+<div id="sfmEngineStatus" class="status">Reconstruction engine: checking OpenCV.js capabilities…</div>
 <div id="sfmStatus" class="status">Start the camera and load OpenCV.js. Capture keyframe 1, move 30–50 cm sideways while keeping the same scene visible, then capture keyframe 2.</div>
 <div class="grid"><div class="card metric"><small>Keyframes</small><strong id="sfmFrames">0 / 2</strong></div><div class="card metric"><small>Feature matches</small><strong id="sfmMatches">—</strong></div><div class="card metric"><small>Pose inliers</small><strong id="sfmInliers">—</strong></div><div class="card metric"><small>Triangulated points</small><strong id="sfmPoints">0</strong></div></div>
 <canvas id="sfmCanvas" class="map" width="640" height="360"></canvas>
@@ -47,7 +48,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelect
 async function init(){try{await tf.ready();detector=await cocoSsd.load({base:'lite_mobilenet_v2'});$('status').textContent='COCO READY · YOLO OPTIONAL';$('engineStatus').textContent='COCO-SSD active. Tap Load YOLO Nano to switch.';$('start').disabled=false}catch(e){$('status').textContent='MODEL ERROR';$('engineStatus').textContent='Detector load failed: '+e.message;console.error(e)}}init();
 async function loadYolo(source){if(yoloBusy)return;yoloBusy=true;$('loadYolo').disabled=true;$('engineStatus').textContent='Loading Ultralytics YOLO runtime and model. First load may download runtime files and model weights…';try{const mod=await import('https://esm.sh/@ultralytics/yolo');const YOLO=mod.YOLO;if(!YOLO)throw new Error('YOLO export not found in browser package');const modelSource=source||'https://huggingface.co/webnn/yolov8n/resolve/main/onnx/yolov8n_fp16.onnx';const loaded=await YOLO.load(modelSource);yoloModel=loaded;activeEngine='yolo';prev=[];if(yoloModel.resetTracker)yoloModel.resetTracker();$('engineStatus').textContent='YOLOv8 Nano active · '+(loaded.device||'auto device')+' · COCO classes';$('status').textContent='YOLO READY';log('detector_changed',{engine:'yolov8n',device:loaded.device||'auto'});}catch(e){$('engineStatus').textContent='YOLO load failed: '+e.message+' · COCO-SSD remains available.';console.error(e)}finally{yoloBusy=false;$('loadYolo').disabled=false}}
 $('loadYolo').onclick=()=>loadYolo();$('useCoco').onclick=()=>{activeEngine='coco';prev=[];if(yoloModel&&yoloModel.resetTracker)yoloModel.resetTracker();$('engineStatus').textContent='COCO-SSD active';$('status').textContent='COCO READY';log('detector_changed',{engine:'coco-ssd'})};$('customYolo').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)loadYolo(f)};
-async function start(){try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});v.srcObject=stream;await v.play();const sv=$('sfmLiveVideo');if(sv){sv.srcObject=stream;await sv.play().catch(()=>{});$('sfmLiveEmpty').style.display='none';$('sfmLiveState').textContent='CAMERA LIVE'}ov.width=v.videoWidth;ov.height=v.videoHeight;$('empty').style.display='none';live=true;$('start').disabled=true;$('stop').disabled=false;$('switch').disabled=false;$('snapshot').disabled=false;$('status').textContent='LIVE';$('startFeatures').disabled=!cvReady;$('featureStatus').textContent=cvReady?'Camera ready. Start feature tracking.':'Load OpenCV.js to enable feature matching.';loop()}catch(e){alert('Camera error: '+e.message)}}
+async function start(){try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});v.srcObject=stream;await v.play();const sv=$('sfmLiveVideo');if(sv){sv.srcObject=stream;await sv.play().catch(()=>{});$('sfmLiveEmpty').style.display='none';$('sfmLiveState').textContent='CAMERA LIVE'}ov.width=v.videoWidth;ov.height=v.videoHeight;$('empty').style.display='none';live=true;sfmCheckCapabilities();$('start').disabled=true;$('stop').disabled=false;$('switch').disabled=false;$('snapshot').disabled=false;$('status').textContent='LIVE';$('startFeatures').disabled=!cvReady;$('featureStatus').textContent=cvReady?'Camera ready. Start feature tracking.':'Load OpenCV.js to enable feature matching.';loop()}catch(e){alert('Camera error: '+e.message)}}
 function stop(){stopFeatureTracking();live=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;const sv=$('sfmLiveVideo');if(sv)sv.srcObject=null;if($('sfmLiveEmpty'))$('sfmLiveEmpty').style.display='grid';if($('sfmLiveState'))$('sfmLiveState').textContent='CAMERA OFF';$('empty').style.display='grid';$('start').disabled=!detector;$('stop').disabled=true;$('switch').disabled=true;$('snapshot').disabled=true;$('status').textContent='STOPPED';$('startFeatures').disabled=true}
 function overlap(a,b){let [x,y,w,h]=a.bbox,[X,Y,W,H]=b.bbox,ix=Math.max(0,Math.min(x+w,X+W)-Math.max(x,X)),iy=Math.max(0,Math.min(y+h,Y+H)-Math.max(y,Y));return ix*iy/(w*h+W*H-ix*iy||1)}
 function track(ps){
@@ -335,6 +336,7 @@ async function loadOpenCV(){
   orb=createOrbDetector(350);
   bfMatcher=createHammingMatcher();
   cvReady=true;
+  sfmCheckCapabilities();
   $('startFeatures').disabled=!live;
   $('featureStatus').textContent='OpenCV.js ready. Start camera, then start feature tracking.';
   log('opencv_loaded',{version:cv.VERSION||'4.x'});
@@ -343,7 +345,7 @@ async function loadOpenCV(){
   if(bfMatcher&&typeof bfMatcher.delete==='function')bfMatcher.delete();bfMatcher=null;
   $('featureStatus').textContent='OpenCV load failed: '+e.message;
   console.error(e);
- }finally{cvLoading=false;$('loadCv').disabled=false}
+ }finally{cvLoading=false;$('loadCv').disabled=false;sfmCheckCapabilities()}
 }
 function drawFeatureMatches(prevCanvas,currentCanvas,prevKp,currentKp,matches){
  const c=featureCanvas,ctx=featureCtx,w=320,h=240;
@@ -435,6 +437,16 @@ function clearFeatureView(){
 
 let sfmKeyframe=null,sfmPoints=[],sfmViewCount=0;
 function sfmSetStatus(msg){$('sfmStatus').textContent=msg}
+function sfmCheckCapabilities(){
+ const required=['findEssentialMat','recoverPose','triangulatePoints'];
+ const missing=required.filter(name=>!window.cv||typeof window.cv[name]!=='function');
+ const ok=cvReady&&missing.length===0;
+ const panel=$('sfmEngineStatus');
+ if(panel){panel.textContent=ok?'Reconstruction engine ready · calib3d APIs available':(cvReady?'Reconstruction unavailable · missing OpenCV.js APIs: '+missing.join(', '):'Load OpenCV.js to check reconstruction support');panel.style.color=ok?'#55d69b':'#ffc66b'}
+ $('sfmCapture').disabled=!(ok&&live);
+ $('sfmReconstruct').disabled=!(ok&&live&&!!sfmKeyframe);
+ return {ok,missing};
+}
 function sfmReleaseFrame(f){if(!f)return;if(f.gray)f.gray.delete();if(f.kp)f.kp.delete();if(f.desc)f.desc.delete()}
 function sfmCaptureFrame(){
  const sample=document.createElement('canvas');sample.width=320;sample.height=240;
@@ -448,7 +460,7 @@ function sfmClear(){
  sfmReleaseFrame(sfmKeyframe);sfmKeyframe=null;sfmPoints=[];
  sfmViewCount=0;$('sfmFrames').textContent='0 / 6';$('sfmMatches').textContent='—';$('sfmInliers').textContent='—';$('sfmPoints').textContent='0';
  const c=$('sfmCanvas'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#06101d';g.fillRect(0,0,c.width,c.height);
- $('sfmCapture').disabled=!cvReady||!live;$('sfmReconstruct').disabled=true;
+ sfmCheckCapabilities();$('sfmReconstruct').disabled=true;
  sfmSetStatus('Cleared. Capture keyframe 1, then move sideways and capture keyframe 2.');
 }
 function sfmDraw(points){
@@ -492,9 +504,10 @@ function sfmReconstructPair(){
  }catch(e){sfmSetStatus('View not added: '+e.message+' Keep more overlap with keyframe 1, then retry.');console.error(e);return false}
  finally{if(second)sfmReleaseFrame(second);[knn,pts1,pts2,E,poseMask,K,R,t,P1,P2,hom].forEach(x=>{if(x&&typeof x.delete==='function')x.delete()})}
 }
-$('sfmCapture').onclick=()=>{try{if(!cvReady||!live)throw new Error('Start camera and load OpenCV.js first.');sfmReleaseFrame(sfmKeyframe);sfmKeyframe=sfmCaptureFrame();sfmViewCount=1;$('sfmFrames').textContent='1 / 6';$('sfmCapture').disabled=true;$('sfmReconstruct').disabled=false;sfmSetStatus('Anchor keyframe captured. Move 30–50 cm sideways, keep the same scene visible, then tap Add view + reconstruct. Repeat from up to five positions.')}catch(e){sfmSetStatus(e.message)}};
-$('sfmReconstruct').onclick=()=>{if(!sfmKeyframe||sfmViewCount<1)return;if(sfmViewCount>=6){$('sfmReconstruct').disabled=true;return}sfmSetStatus('Matching this view to anchor keyframe 1 and triangulating landmarks…');const ok=sfmReconstructPair();if(ok){sfmViewCount++;$('sfmFrames').textContent=sfmViewCount+' / 6';if(sfmViewCount>=6){$('sfmReconstruct').disabled=true;sfmSetStatus('Six-view sparse map complete. Clear reconstruction to scan another scene.')}}};
+$('sfmCapture').onclick=()=>{try{const caps=sfmCheckCapabilities();if(!live)throw new Error('Start camera first.');if(!caps.ok)throw new Error('Reconstruction unavailable. Missing OpenCV.js APIs: '+caps.missing.join(', ')+'. Feature matching can still be used, but this build cannot estimate 3D pose.');sfmReleaseFrame(sfmKeyframe);sfmKeyframe=sfmCaptureFrame();sfmViewCount=1;$('sfmFrames').textContent='1 / 6';$('sfmCapture').disabled=true;$('sfmReconstruct').disabled=false;sfmSetStatus('Anchor keyframe captured. Move 30–50 cm sideways, keep the same scene visible, then tap Add view + reconstruct. Repeat from up to five positions.')}catch(e){sfmSetStatus(e.message)}};
+$('sfmReconstruct').onclick=()=>{if(!sfmKeyframe||sfmViewCount<1)return;const caps=sfmCheckCapabilities();if(!caps.ok){sfmSetStatus('Reconstruction unavailable. Missing APIs: '+caps.missing.join(', '));return;}if(sfmViewCount>=6){$('sfmReconstruct').disabled=true;return}sfmSetStatus('Matching this view to anchor keyframe 1 and triangulating landmarks…');const ok=sfmReconstructPair();if(ok){sfmViewCount++;$('sfmFrames').textContent=sfmViewCount+' / 6';if(sfmViewCount>=6){$('sfmReconstruct').disabled=true;sfmSetStatus('Six-view sparse map complete. Clear reconstruction to scan another scene.')}}};
 $('sfmClear').onclick=sfmClear;
+sfmCheckCapabilities();
 
 function drawMap(ps){let c=$('map'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.strokeStyle='#263d58';for(let y=0;y<c.height;y+=40){x.beginPath();x.moveTo(0,y);x.lineTo(c.width,y);x.stroke()}x.fillStyle='#4bd7e8';x.beginPath();x.arc(320,330,8,0,7);x.fill();ps.forEach(p=>{let xx=320+(p.bbox[0]+p.bbox[2]/2-v.videoWidth/2)/v.videoWidth*500,yy=35+(p.bbox[1]+p.bbox[3]/2)/v.videoHeight*270;if(!landmarks.some(l=>l.id===p.id))landmarks.push({id:p.id,x:xx,y:yy,label:p.class});});landmarks.forEach(l=>{x.fillStyle='#ffc66b';x.beginPath();x.arc(l.x,l.y,4,0,7);x.fill();x.fillStyle='white';x.font='10px system-ui';x.fillText(l.label,l.x+5,l.y-4)});$('landmarks').textContent=landmarks.length+' pseudo-3D landmarks'}
 $('loadCv').onclick=loadOpenCV;
