@@ -35,20 +35,32 @@ jobs:
           version: 4.0.10
           actions-cache-folder: emsdk-cache
 
-      - name: Enable required calib3d JavaScript exports
+      - name: Generate complete OpenCV.js whitelist with calib3d exports
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p = Path("opencv-src/modules/calib3d/misc/js/gen_dict.json")
-          data = json.loads(p.read_text())
-          exports = data["whitelist"].setdefault("", [])
+
+          root = Path("opencv-src/modules")
+          combined = {}
+          for path in sorted(root.glob("*/misc/js/gen_dict.json")):
+              module = path.parents[2].name
+              combined[module] = json.loads(path.read_text())
+
+          if "calib3d" not in combined:
+              raise SystemExit("calib3d JavaScript generator dictionary was not found")
+
+          exports = combined["calib3d"]["whitelist"].setdefault("", [])
           for name in ("findEssentialMat", "recoverPose", "triangulatePoints"):
               if name not in exports:
                   exports.append(name)
-          p.write_text(json.dumps(data, indent=2) + "\n")
-          print("Enabled:", ", ".join(exports))
+
+          output = Path("opencv-js-whitelist.json").resolve()
+          output.write_text(json.dumps(combined, indent=2) + "\\n")
+          print(f"Generated {output} with {len(combined)} module dictionaries")
+          print("calib3d exports:", ", ".join(exports))
           PY
+          echo "OPENCV_JS_WHITELIST=$GITHUB_WORKSPACE/opencv-js-whitelist.json" >> "$GITHUB_ENV"
 
       - name: Build OpenCV.js with WebAssembly
         run: |
@@ -59,18 +71,24 @@ jobs:
             --cmake_option=-DBUILD_PERF_TESTS=OFF \
             --cmake_option=-DBUILD_EXAMPLES=OFF
 
-      - name: Verify required JavaScript exports
+      - name: Verify generated C++ and JavaScript bindings
         run: |
           set -e
+          CPP="build-opencv/modules/js_bindings_generator/gen/bindings.cpp"
           JS="build-opencv/bin/opencv.js"
+          test -s "$CPP"
           test -s "$JS"
           for api in findEssentialMat recoverPose triangulatePoints; do
+            if ! grep -q "$api" "$CPP"; then
+              echo "Missing generated C++ binding: $api"
+              exit 1
+            fi
             if ! grep -q "$api" "$JS"; then
-              echo "Missing generated API: $api"
+              echo "Missing generated JavaScript export: $api"
               exit 1
             fi
           done
-          echo "All required API names are present in generated OpenCV.js."
+          echo "All required APIs are present in generated C++ bindings and JavaScript bundle."
 
       - name: Package generated runtime
         run: |
