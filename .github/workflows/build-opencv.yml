@@ -83,22 +83,30 @@ jobs:
           done
           node --input-type=commonjs <<'JS'
           const path = require('path');
-          const factory = require(path.resolve('build-opencv/bin/opencv.js'));
-          (async () => {
-            const cv = await factory({
-              locateFile: (file) => path.resolve('build-opencv/bin', file)
-            });
-            const required = ['findEssentialMat', 'recoverPose', 'triangulatePoints'];
+          const cv = require(path.resolve('build-opencv/bin/opencv.js'));
+          const required = ['findEssentialMat', 'recoverPose', 'triangulatePoints'];
+          function verify() {
             const missing = required.filter((name) => typeof cv[name] !== 'function');
             if (missing.length) {
               console.error('Missing runtime-callable OpenCV.js APIs:', missing.join(', '));
               process.exit(1);
             }
             console.log('OpenCV.js runtime APIs verified:', required.join(', '));
-          })().catch((error) => {
-            console.error('OpenCV.js runtime initialization failed:', error);
-            process.exit(1);
-          });
+            process.exit(0);
+          }
+          if (cv && cv.Mat) {
+            verify();
+          } else {
+            cv.onRuntimeInitialized = verify;
+            cv.onAbort = (reason) => {
+              console.error('OpenCV.js runtime aborted:', reason);
+              process.exit(1);
+            };
+            setTimeout(() => {
+              console.error('Timed out waiting for OpenCV.js runtime initialization');
+              process.exit(1);
+            }, 30000);
+          }
           JS
 
       - name: Package generated runtime
