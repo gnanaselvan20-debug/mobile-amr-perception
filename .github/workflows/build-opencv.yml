@@ -1,0 +1,129 @@
+name: Build custom OpenCV.js
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/v6.4-custom-opencv-calib3d
+    paths:
+      - ".github/workflows/build-opencv.yml"
+      - "index.html"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout app
+        uses: actions/checkout@v4
+        with:
+          ref: feature/v6.4-custom-opencv-calib3d
+
+      - name: Checkout pinned OpenCV source
+        uses: actions/checkout@v4
+        with:
+          repository: opencv/opencv
+          ref: 4.13.0
+          path: opencv-src
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.10
+          actions-cache-folder: emsdk-cache
+
+      - name: Generate complete OpenCV.js whitelist with calib3d exports
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("opencv-src/modules")
+          combined = {}
+          for path in sorted(root.glob("*/misc/js/gen_dict.json")):
+              module = path.parents[2].name
+              combined[module] = json.loads(path.read_text())
+
+          if "calib3d" not in combined:
+              raise SystemExit("calib3d JavaScript generator dictionary was not found")
+
+          exports = combined["calib3d"]["whitelist"].setdefault("", [])
+          for name in ("findEssentialMat", "recoverPose", "triangulatePoints"):
+              if name not in exports:
+                  exports.append(name)
+
+          output = Path("opencv-js-whitelist.json").resolve()
+          output.write_text(json.dumps(combined, indent=2) + "\n")
+          print(f"Generated {output} with {len(combined)} module dictionaries")
+          print("calib3d exports:", ", ".join(exports))
+          PY
+          echo "OPENCV_JS_WHITELIST=$GITHUB_WORKSPACE/opencv-js-whitelist.json" >> "$GITHUB_ENV"
+
+      - name: Build OpenCV.js with WebAssembly
+        run: |
+          python3 opencv-src/platforms/js/build_js.py build-opencv \
+            --opencv_dir "$GITHUB_WORKSPACE/opencv-src" \
+            --build_wasm --disable_single_file \
+            --cmake_option=-DBUILD_TESTS=OFF \
+            --cmake_option=-DBUILD_PERF_TESTS=OFF \
+            --cmake_option=-DBUILD_EXAMPLES=OFF
+
+      - name: Verify generated C++ bindings and runtime API
+        run: |
+          set -e
+          CPP="build-opencv/modules/js_bindings_generator/gen/bindings.cpp"
+          JS="build-opencv/bin/opencv.js"
+          test -s "$CPP"
+          test -s "$JS"
+          for api in findEssentialMat recoverPose triangulatePoints; do
+            grep -q "$api" "$CPP" || { echo "Missing generated C++ binding: $api"; exit 1; }
+          done
+          node --input-type=commonjs <<'JS'
+          const path = require('path');
+          const cv = require(path.resolve('build-opencv/bin/opencv.js'));
+          const required = ['findEssentialMat', 'recoverPose', 'triangulatePoints'];
+          function verify() {
+            const missing = required.filter((name) => typeof cv[name] !== 'function');
+            if (missing.length) {
+              console.error('Missing runtime-callable OpenCV.js APIs:', missing.join(', '));
+              process.exit(1);
+            }
+            console.log('OpenCV.js runtime APIs verified:', required.join(', '));
+            process.exit(0);
+          }
+          if (cv && cv.Mat) {
+            verify();
+          } else {
+            cv.onRuntimeInitialized = verify;
+            cv.onAbort = (reason) => {
+              console.error('OpenCV.js runtime aborted:', reason);
+              process.exit(1);
+            };
+            setTimeout(() => {
+              console.error('Timed out waiting for OpenCV.js runtime initialization');
+              process.exit(1);
+            }, 30000);
+          }
+          JS
+
+      - name: Package generated runtime
+        run: |
+          mkdir -p vendor
+          cp build-opencv/bin/opencv.js vendor/opencv.js
+          cp build-opencv/bin/*.wasm vendor/
+          ls -lh vendor/
+
+      - name: Commit generated runtime to feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/opencv.js vendor/*.wasm
+          if git diff --cached --quiet; then
+            echo "No generated runtime changes."
+          else
+            git commit -m "Build pinned OpenCV.js 4.13.0 with calib3d exports"
+            git push origin HEAD:feature/v6.4-custom-opencv-calib3d
+          fi
